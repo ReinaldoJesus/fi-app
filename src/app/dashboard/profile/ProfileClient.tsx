@@ -1,14 +1,18 @@
 "use client"
 import { useActionState, useRef, useState, useTransition } from "react"
 import Link from "next/link"
+import { AnimatePresence, motion } from "motion/react"
 import { api } from "@/lib/api/client"
 import { useSession } from "next-auth/react"
 import ProviderBadge, { PROVIDER_LABEL } from "@/components/ProviderBadge"
 import { LoadingScreen } from "@/components/BrandLoader"
+import { FormAlert, IconInput, SubmitButton } from "@/components/AuthField"
+import { Stagger, StaggerItem } from "@/components/motion"
 import { logout } from "@/app/actions/auth"
 import PushSettings from "./PushSettings"
 import ShortcutsSettings from "./ShortcutsSettings"
 import WhatsAppSettings from "./WhatsAppSettings"
+import { Group, Row, ToggleRow } from "./ui"
 import { COUNTRIES, countryOf } from "@/lib/countries"
 
 type Account = { id: string; name: string }
@@ -23,44 +27,9 @@ type Settings = {
   country: string | null
 }
 
-const inputCls = "w-full px-4 py-3 rounded-xl bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-transparent text-[#1d1d1f] dark:text-white placeholder-[#c7c7cc] dark:placeholder-[#636366] focus:outline-none focus:bg-white dark:focus:bg-[#1c1c1e] focus:border-[#007aff]/40 focus:shadow-[0_0_0_4px_rgba(0,122,255,0.12)] transition-all duration-200 text-[14px] transition-all"
+const inputCls = "w-full px-4 py-3 rounded-xl bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-transparent text-[#1d1d1f] dark:text-white placeholder-[#c7c7cc] dark:placeholder-[#636366] focus:outline-none focus:bg-white dark:focus:bg-[#1c1c1e] focus:border-[#007aff]/40 focus:shadow-[0_0_0_4px_rgba(0,122,255,0.12)] transition-all duration-200 text-[14px]"
 const labelCls = "block text-[11px] font-semibold text-[#86868b] uppercase tracking-wide mb-1.5"
-const card = "bg-white dark:bg-[#1c1c1e] rounded-2xl border border-black/[0.09] dark:border-white/[0.07] shadow-[0_2px_12px_rgba(0,0,0,0.07),0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none p-6"
-
-function Toggle({ checked, onChange, disabled }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={`relative w-11 h-6 rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#007aff] ${
-        checked ? "bg-[#34c759]" : "bg-[#e5e5ea] dark:bg-[#3a3a3c]"
-      } ${disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
-    >
-      <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform duration-200 ${checked ? "translate-x-5" : "translate-x-0"}`} />
-    </button>
-  )
-}
-
-function SettingRow({ label, description, checked, onChange, saving }: {
-  label: string
-  description?: string
-  checked: boolean
-  onChange: (v: boolean) => void
-  saving?: boolean
-}) {
-  return (
-    <div className="flex items-center justify-between gap-4 py-3.5">
-      <div className="flex-1 min-w-0">
-        <p className="text-[14px] font-medium text-[#1d1d1f] dark:text-white">{label}</p>
-        {description && <p className="text-[12px] text-[#86868b] mt-0.5">{description}</p>}
-      </div>
-      <Toggle checked={checked} onChange={onChange} disabled={saving} />
-    </div>
-  )
-}
+const selectCls = "max-w-[46%] truncate pl-3 pr-8 py-2 rounded-xl bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-transparent text-[#1d1d1f] dark:text-white text-[13px] font-medium focus:outline-none focus:border-[#007aff]/40 focus:shadow-[0_0_0_4px_rgba(0,122,255,0.12)] transition-all duration-200"
 
 export default function ProfileClient({
   initialSettings,
@@ -97,6 +66,7 @@ export default function ProfileClient({
 
   const user = session?.user
   const initial = (user?.name ?? user?.email ?? "U")[0].toUpperCase()
+  const country = countryOf(settings.country)
 
   function updateSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
     const next = { ...settings, [key]: value }
@@ -109,195 +79,185 @@ export default function ProfileClient({
     })
   }
 
+  const saved = (
+    <AnimatePresence>
+      {settingsSaved && (
+        <motion.span initial={{ opacity: 0, scale: 0.8, y: 4 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.8 }}
+          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#34c759] bg-[#34c759]/10 px-2 py-0.5 rounded-full">
+          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
+          Guardado
+        </motion.span>
+      )}
+    </AnimatePresence>
+  )
+
   return (
-    <div className="max-w-xl mx-auto px-4 lg:px-8 py-6 lg:py-8 space-y-6">
+    <Stagger className="max-w-xl mx-auto px-4 lg:px-8 py-6 lg:py-8 space-y-7">
 
-      <h1 className="text-[26px] font-semibold text-[#1d1d1f] dark:text-white tracking-tight">Perfil</h1>
-
-      {/* Avatar */}
-      <div className={`${card} flex items-center gap-4`}>
-        {user?.image ? (
-          <div className="relative flex-shrink-0">
-            <img src={user.image} alt="" className="w-16 h-16 rounded-full" />
-            <ProviderBadge provider={user.provider} size={24} ringClass="ring-white dark:ring-[#1c1c1e]" />
-          </div>
-        ) : (
-          <div className="w-16 h-16 rounded-full bg-[#1d1d1f] dark:bg-white flex items-center justify-center text-white dark:text-[#1d1d1f] text-2xl font-semibold flex-shrink-0">
-            {initial}
-          </div>
-        )}
-        <div>
-          <p className="text-[17px] font-semibold text-[#1d1d1f] dark:text-white">{user?.name ?? "—"}</p>
-          <p className="text-[13px] text-[#86868b] mt-0.5">{user?.email}</p>
-          {(user?.provider === "google" || user?.provider === "github") ? (
-            <span className="inline-flex items-center gap-1 mt-1.5 text-[11px] text-[#86868b] bg-[#f5f5f7] dark:bg-white/[0.06] px-2 py-0.5 rounded-md">
-              Sesión iniciada con {PROVIDER_LABEL[user.provider]}
-            </span>
-          ) : user?.image ? (
-            <span className="inline-flex items-center gap-1 mt-1.5 text-[11px] text-[#86868b] bg-[#f5f5f7] dark:bg-white/[0.06] px-2 py-0.5 rounded-md">
-              Cuenta social
-            </span>
-          ) : null}
-        </div>
-      </div>
-
-      {/* Feedback */}
-      {state?.success && (
-        <div className="px-4 py-3 rounded-xl bg-[#34c759]/10 border border-[#34c759]/20 text-[#34c759] text-[13px] font-medium">
-          {state.success}
-        </div>
-      )}
-      {state?.error && (
-        <div className="px-4 py-3 rounded-xl bg-[#ff3b30]/10 border border-[#ff3b30]/20 text-[#ff3b30] text-[13px]">
-          {state.error}
-        </div>
-      )}
-
-      <form action={action} className="space-y-5">
-
-        {/* Name */}
-        <div className={card}>
-          <h2 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white mb-4">Información personal</h2>
-          <div className="space-y-3">
-            <div>
-              <label className={labelCls}>Nombre</label>
-              <input name="name" type="text" defaultValue={user?.name ?? ""} placeholder="Tu nombre" className={inputCls} />
-            </div>
-            <div>
-              <label className={labelCls}>Email</label>
-              <input type="email" value={user?.email ?? ""} readOnly
-                className="w-full px-4 py-3 rounded-xl bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#86868b] text-[14px] cursor-not-allowed" />
-              <p className="text-[11px] text-[#86868b] mt-1.5">El email no se puede cambiar</p>
+      {/* Hero */}
+      <StaggerItem>
+        <section className="relative isolate overflow-hidden [transform:translateZ(0)] rounded-3xl bg-gradient-to-br from-[#1d1d1f] via-[#232326] to-[#2c2c2e] dark:from-[#1c1c1e] dark:via-[#161618] dark:to-[#0b0b0c] dark:border dark:border-white/[0.08] text-white px-6 pt-7 pb-6 text-center">
+          <div className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[30rem] h-[22rem] bg-[radial-gradient(closest-side,rgba(0,122,255,0.30),transparent)]" />
+          <div className="pointer-events-none absolute -bottom-40 -right-24 w-[22rem] h-[22rem] bg-[radial-gradient(closest-side,rgba(52,199,89,0.14),transparent)]" />
+          <div className="relative">
+            <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 18, delay: 0.1 }}
+              className="relative mx-auto w-[84px] h-[84px] rounded-full p-[3px] bg-[conic-gradient(from_200deg,#007aff,#34c759,#ffcc00,#ff9500,#007aff)]">
+              {user?.image ? (
+                <img src={user.image} alt="" className="w-full h-full rounded-full border-[3px] border-[#1d1d1f] object-cover" />
+              ) : (
+                <div className="w-full h-full rounded-full border-[3px] border-[#1d1d1f] bg-gradient-to-br from-[#3a3a3c] to-[#1d1d1f] flex items-center justify-center text-[32px] font-semibold">
+                  {initial}
+                </div>
+              )}
+              {user?.image && <ProviderBadge provider={user.provider} size={26} ringClass="ring-[#1d1d1f]" />}
+            </motion.div>
+            <p className="mt-4 text-[22px] font-semibold tracking-tight">{user?.name ?? "—"}</p>
+            <p className="text-[13px] text-white/55 mt-0.5 truncate">{user?.email}</p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium bg-white/[0.08] border border-white/[0.08] px-2.5 py-1 rounded-full">
+                {country.flag} {country.name} · {country.currency}
+              </span>
+              {(user?.provider === "google" || user?.provider === "github") ? (
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium bg-white/[0.08] border border-white/[0.08] px-2.5 py-1 rounded-full">
+                  Entras con {PROVIDER_LABEL[user.provider]}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium bg-white/[0.08] border border-white/[0.08] px-2.5 py-1 rounded-full">
+                  <svg className="w-3 h-3 text-[#30d158]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.4}><rect x="5" y="11" width="14" height="10" rx="2" /><path strokeLinecap="round" d="M8 11V7a4 4 0 118 0v4" /></svg>
+                  Email y contraseña
+                </span>
+              )}
             </div>
           </div>
-        </div>
+        </section>
+      </StaggerItem>
 
-        {/* Password */}
-        <div className={card}>
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white">Contraseña</h2>
-            {hasPassword && (
-              <button type="button" onClick={() => setShowPassword(!showPassword)}
-                className="text-[13px] text-[#007aff] font-medium hover:opacity-70 transition-opacity">
-                {showPassword ? "Cancelar" : "Cambiar"}
-              </button>
-            )}
-          </div>
-
-          {!hasPassword ? (
-            <p className="text-[13px] text-[#86868b]">
-              Entras con una cuenta social, así que no tienes contraseña en Clarifi.{" "}
-              <Link href="/forgot-password" className="text-[#007aff] font-medium hover:opacity-70">Crear una contraseña</Link>
-            </p>
-          ) : showPassword ? (
-            <div className="space-y-3">
+      {/* Account */}
+      <StaggerItem>
+        <form action={action}>
+          <Group title="Tu cuenta">
+            <div className="p-4 space-y-3">
               <div>
-                <label className={labelCls}>Contraseña actual</label>
-                <input name="currentPassword" type="password" placeholder="••••••••" className={inputCls} />
+                <label className={labelCls}>Nombre</label>
+                <IconInput icon="user" name="name" type="text" defaultValue={user?.name ?? ""} placeholder="Tu nombre" />
               </div>
               <div>
-                <label className={labelCls}>Nueva contraseña</label>
-                <input name="newPassword" type="password" placeholder="Mínimo 8 caracteres" className={inputCls} />
+                <label className={labelCls}>Email</label>
+                <IconInput icon="mail" type="email" value={user?.email ?? ""} readOnly className="text-[#86868b] cursor-not-allowed" />
+                <p className="text-[11px] text-[#86868b] mt-1.5">El email no se puede cambiar.</p>
               </div>
             </div>
-          ) : (
-            <p className="text-[13px] text-[#86868b]">••••••••••••</p>
-          )}
-        </div>
 
-        <button type="submit" disabled={pending}
-          className="w-full py-3 bg-[#1d1d1f] dark:bg-white hover:opacity-90 disabled:opacity-40 text-white dark:text-[#1d1d1f] font-semibold rounded-xl text-[14px] transition-all">
-          {pending ? "Guardando..." : "Guardar cambios"}
-        </button>
-      </form>
+            <div className="p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <span className="flex-shrink-0 w-[30px] h-[30px] rounded-[8px] bg-gradient-to-b from-[#8e8e93] to-[#636366] text-white flex items-center justify-center">
+                    <svg className="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M8 11V7.5a4 4 0 018 0V11M7.5 11h9a2.5 2.5 0 012.5 2.5v5a2.5 2.5 0 01-2.5 2.5h-9A2.5 2.5 0 015 18.5v-5A2.5 2.5 0 017.5 11z" /></svg>
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[14px] font-medium text-[#1d1d1f] dark:text-white">Contraseña</p>
+                    {!hasPassword && <p className="text-[12px] text-[#86868b] mt-0.5">Entras con una cuenta social.</p>}
+                  </div>
+                </div>
+                {hasPassword ? (
+                  <button type="button" onClick={() => setShowPassword(!showPassword)}
+                    className="text-[13px] text-[#007aff] font-semibold hover:opacity-70 transition-opacity">
+                    {showPassword ? "Cancelar" : "Cambiar"}
+                  </button>
+                ) : (
+                  <Link href="/forgot-password" className="text-[13px] text-[#007aff] font-semibold hover:opacity-70">Crear una</Link>
+                )}
+              </div>
+              <AnimatePresence initial={false}>
+                {hasPassword && showPassword && (
+                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+                    className="overflow-hidden">
+                    <div className="space-y-3 pt-4">
+                      <div>
+                        <label className={labelCls}>Contraseña actual</label>
+                        <IconInput icon="lock" name="currentPassword" type="password" autoComplete="current-password" placeholder="••••••••" />
+                      </div>
+                      <div>
+                        <label className={labelCls}>Nueva contraseña</label>
+                        <IconInput icon="shield" name="newPassword" type="password" autoComplete="new-password" placeholder="Mínimo 8, una mayúscula y un número" />
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
 
-      {/* Settings */}
-      <div className={card}>
-        <div className="flex items-center justify-between mb-1">
-          <h2 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white">Ajustes</h2>
-          {settingsSaved && (
-            <span className="text-[11px] font-semibold text-[#34c759]">Guardado</span>
-          )}
-        </div>
-        <div className="divide-y divide-black/[0.06] dark:divide-white/[0.05]">
+            <div className="p-4 space-y-3">
+              <AnimatePresence>
+                {state?.success && <FormAlert key="ok" tone="success" className="">{state.success}</FormAlert>}
+                {state?.error && <FormAlert key={state.error} tone="error" className="">{state.error}</FormAlert>}
+              </AnimatePresence>
+              <SubmitButton pending={pending} pendingLabel="Guardando…">Guardar cambios</SubmitButton>
+            </div>
+          </Group>
+        </form>
+      </StaggerItem>
+
+      {/* Notifications */}
+      <StaggerItem>
+        <Group title="Notificaciones" aside={saved}>
           <PushSettings />
-          <SettingRow
-            label="Traer presupuestos automáticamente"
-            description="Copia el mes anterior al abrir un mes sin presupuestos."
-            checked={settings.budgetCarryOver}
-            onChange={v => updateSetting("budgetCarryOver", v)}
-          />
-          <SettingRow
-            label="Notificaciones de suscripciones"
-            description="Avisa cuando un cobro se acerca en los próximos 3 días."
-            checked={settings.notifSubscriptions}
-            onChange={v => updateSetting("notifSubscriptions", v)}
-          />
-          <SettingRow
-            label="Alertas de presupuesto"
-            description="Avisa cuando una categoría llega al 90% de su presupuesto del mes."
-            checked={settings.notifBudget}
-            onChange={v => updateSetting("notifBudget", v)}
-          />
-          <SettingRow
-            label="Notificaciones de inactividad"
-            description="Avisa si no has registrado movimientos en el día."
-            checked={settings.notifInactivity}
-            onChange={v => updateSetting("notifInactivity", v)}
-          />
-          <SettingRow
-            label="Ocultar montos al iniciar"
-            description="Los importes se muestran como ••• por defecto hasta que los actives."
-            checked={settings.hideAmountsOnStart}
-            onChange={v => updateSetting("hideAmountsOnStart", v)}
-          />
+          <ToggleRow icon="calendar" color="#ff9500" label="Cobros que se acercan"
+            description="Suscripciones que se cobran en los próximos 3 días."
+            checked={settings.notifSubscriptions} onChange={v => updateSetting("notifSubscriptions", v)} />
+          <ToggleRow icon="gauge" color="#ff3b30" label="Alertas de presupuesto"
+            description="Cuando una categoría llega al 90% del mes."
+            checked={settings.notifBudget} onChange={v => updateSetting("notifBudget", v)} />
+          <ToggleRow icon="moon" color="#5e5ce6" label="Recordatorio diario"
+            description="Si no has anotado movimientos en el día."
+            checked={settings.notifInactivity} onChange={v => updateSetting("notifInactivity", v)} />
+        </Group>
+      </StaggerItem>
 
-          {/* Country: drives suggested banks, currency and quick amounts */}
-          <div className="py-3.5">
-            <p className="text-[14px] font-medium text-[#1d1d1f] dark:text-white mb-0.5">País</p>
-            <p className="text-[12px] text-[#86868b] mb-3">Sugerimos bancos y moneda de {countryOf(settings.country).name} al crear cuentas.</p>
-            <select
-              value={settings.country ?? ""}
-              onChange={e => updateSetting("country", e.target.value || null)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-transparent text-[#1d1d1f] dark:text-white text-[14px] focus:outline-none focus:bg-white dark:focus:bg-[#1c1c1e] focus:border-[#007aff]/40 focus:shadow-[0_0_0_4px_rgba(0,122,255,0.12)] transition-all duration-200"
-            >
+      {/* Preferences */}
+      <StaggerItem>
+        <Group title="Preferencias" footer={`Sugerimos bancos y moneda de ${country.name} al crear cuentas.`}>
+          <ToggleRow icon="eyeOff" color="#8e8e93" label="Ocultar montos al abrir"
+            description="Se ven como •••• hasta que toques el ojo."
+            checked={settings.hideAmountsOnStart} onChange={v => updateSetting("hideAmountsOnStart", v)} />
+          <ToggleRow icon="repeat" color="#007aff" label="Repetir presupuestos"
+            description="Copia los del mes anterior al empezar un mes."
+            checked={settings.budgetCarryOver} onChange={v => updateSetting("budgetCarryOver", v)} />
+          <Row icon="globe" color="#30b0c7" label="País">
+            <select value={settings.country ?? ""} onChange={e => updateSetting("country", e.target.value || null)} className={selectCls}>
               {!settings.country && <option value="">Elige tu país</option>}
-              {COUNTRIES.map(c => <option key={c.code} value={c.code}>{c.flag} {c.name} ({c.currency})</option>)}
+              {COUNTRIES.map(c => <option key={c.code} value={c.code}>{c.flag} {c.name}</option>)}
             </select>
-          </div>
-
-          {/* Default account */}
+          </Row>
           {accounts.length > 0 && (
-            <div className="py-3.5">
-              <p className="text-[14px] font-medium text-[#1d1d1f] dark:text-white mb-0.5">Cuenta predeterminada</p>
-              <p className="text-[12px] text-[#86868b] mb-3">Se preselecciona al crear una nueva transacción.</p>
-              <select
-                value={settings.defaultAccountId ?? ""}
-                onChange={e => updateSetting("defaultAccountId", e.target.value || null)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-transparent text-[#1d1d1f] dark:text-white text-[14px] focus:outline-none focus:bg-white dark:focus:bg-[#1c1c1e] focus:border-[#007aff]/40 focus:shadow-[0_0_0_4px_rgba(0,122,255,0.12)] transition-all duration-200"
-              >
-                <option value="">Sin preferencia</option>
-                {accounts.map(a => (
-                  <option key={a.id} value={a.id}>{a.name}</option>
-                ))}
+            <Row icon="wallet" color="#34c759" label="Cuenta por defecto" description="Al anotar un movimiento.">
+              <select value={settings.defaultAccountId ?? ""} onChange={e => updateSetting("defaultAccountId", e.target.value || null)} className={selectCls}>
+                <option value="">Ninguna</option>
+                {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
               </select>
-            </div>
+            </Row>
           )}
-        </div>
-      </div>
+        </Group>
+      </StaggerItem>
 
-      <WhatsAppSettings />
+      {/* Automations */}
+      <StaggerItem className="space-y-7">
+        <WhatsAppSettings />
+        <ShortcutsSettings />
+      </StaggerItem>
 
-      <ShortcutsSettings />
+      <StaggerItem>
+        <YourData hasPassword={hasPassword} />
+      </StaggerItem>
 
-      <YourData hasPassword={hasPassword} />
-
-      <p className="text-center text-[12px] text-[#86868b] pb-2">
-        <Link href="/privacy" className="hover:text-[#007aff]">Política de privacidad</Link>
-        {" · "}
-        <Link href="/terms" className="hover:text-[#007aff]">Términos de uso</Link>
-      </p>
-    </div>
+      <StaggerItem>
+        <p className="text-center text-[12px] text-[#86868b] pb-2">
+          <Link href="/privacy" className="hover:text-[#007aff]">Política de privacidad</Link>
+          {" · "}
+          <Link href="/terms" className="hover:text-[#007aff]">Términos de uso</Link>
+        </p>
+      </StaggerItem>
+    </Stagger>
   )
 }
 
@@ -323,23 +283,21 @@ function YourData({ hasPassword }: { hasPassword: boolean }) {
   }
 
   return (
-    <div className={card}>
+    <>
       {deleting && <LoadingScreen overlay label="Eliminando tu cuenta…" />}
-      <h2 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white mb-1">Tus datos</h2>
-      <p className="text-[13px] text-[#86868b] mb-4">Tus datos son tuyos: puedes llevártelos o borrarlos cuando quieras.</p>
-      <div className="flex flex-col sm:flex-row gap-2.5">
-        <a href={api.me.exportUrl} download
-          className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#f5f5f7] dark:bg-white/[0.06] text-[13px] font-semibold text-[#1d1d1f] dark:text-white hover:opacity-80 transition-opacity">
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-          </svg>
-          Descargar mis datos
+      <Group title="Tus datos" footer="Tus datos son tuyos: puedes llevártelos o borrarlos cuando quieras.">
+        <a href={api.me.exportUrl} download className="block hover:bg-black/[0.02] dark:hover:bg-white/[0.03] active:bg-black/[0.04] transition-colors">
+          <Row icon="download" color="#007aff" label="Descargar mis datos" description="Un archivo con todas tus cuentas y movimientos.">
+            <svg className="w-4 h-4 text-[#c7c7cc]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+          </Row>
         </a>
         <button type="button" onClick={() => { setError({}); dialogRef.current?.showModal() }}
-          className="flex-1 py-2.5 rounded-xl border border-[#ff3b30]/25 text-[13px] font-semibold text-[#ff3b30] hover:bg-[#ff3b30]/[0.06] transition-colors">
-          Eliminar mi cuenta
+          className="block w-full text-left hover:bg-[#ff3b30]/[0.04] active:bg-[#ff3b30]/[0.08] transition-colors">
+          <Row icon="trash" color="#ff3b30" label="Eliminar mi cuenta" description="Borra todo para siempre.">
+            <svg className="w-4 h-4 text-[#c7c7cc]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+          </Row>
         </button>
-      </div>
+      </Group>
 
       <dialog ref={dialogRef}
         className="bg-white dark:bg-[#1c1c1e] rounded-2xl p-6 w-full max-w-sm shadow-2xl border border-black/[0.08] dark:border-white/[0.08] backdrop:bg-black/40 open:flex open:flex-col m-auto"
@@ -375,6 +333,6 @@ function YourData({ hasPassword }: { hasPassword: boolean }) {
           </div>
         </form>
       </dialog>
-    </div>
+    </>
   )
 }

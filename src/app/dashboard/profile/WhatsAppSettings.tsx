@@ -1,4 +1,5 @@
 "use client"
+import Switch from "@/components/Switch"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { useRouter } from "next/navigation"
@@ -6,7 +7,7 @@ import { api, type WhatsAppStatus } from "@/lib/api/client"
 import { FAB_EVENT, fabHidden, setFabHidden } from "@/lib/whatsappFab"
 import WhatsAppIcon from "@/components/WhatsAppIcon"
 
-const card = "bg-white dark:bg-[#1c1c1e] rounded-2xl border border-black/[0.09] dark:border-white/[0.07] shadow-[0_2px_12px_rgba(0,0,0,0.07),0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none p-6"
+const card = "bg-white dark:bg-[#1c1c1e] rounded-2xl border border-black/[0.07] dark:border-white/[0.07] shadow-[0_2px_12px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none p-5"
 
 /**
  * Connects the person's WhatsApp to the Clarifi bot: a 6-digit code goes out from
@@ -111,14 +112,13 @@ export default function WhatsAppSettings() {
 
       {err && <p className="mt-3 text-[13px] text-[#ff3b30]">{err}</p>}
 
-      <label className="mt-5 pt-4 border-t border-black/[0.06] dark:border-white/[0.06] flex items-center gap-3 cursor-pointer">
+      <div className="mt-5 pt-4 border-t border-black/[0.06] dark:border-white/[0.06] flex items-center gap-3">
         <span className="flex-1">
           <span className="block text-[14px] font-medium text-[#1d1d1f] dark:text-white">Botón flotante</span>
-          <span className="block text-[12px] text-[#86868b]">El círculo verde abajo a la derecha, en este dispositivo.</span>
+          <span className="block text-[12px] text-[#86868b]">Un círculo verde abajo a la derecha para escribirle al bot. Viene apagado; actívalo si lo quieres en este dispositivo.</span>
         </span>
-        <input type="checkbox" checked={fabOn} onChange={e => setFabHidden(!e.target.checked)}
-          className="w-5 h-5 accent-[#25d366]" />
-      </label>
+        <Switch checked={fabOn} onChange={on => setFabHidden(!on)} color="#25d366" label="Botón flotante de WhatsApp" />
+      </div>
     </div>
   )
 }

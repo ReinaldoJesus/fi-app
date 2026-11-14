@@ -8,7 +8,7 @@ import AndroidSetup from "./AndroidSetup"
 import BankNoticesSetup from "./BankNoticesSetup"
 import WalletCards from "./WalletCards"
 
-const card = "bg-white dark:bg-[#1c1c1e] rounded-2xl border border-black/[0.09] dark:border-white/[0.07] shadow-[0_2px_12px_rgba(0,0,0,0.07),0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none p-6"
+const card = "bg-white dark:bg-[#1c1c1e] rounded-2xl border border-black/[0.07] dark:border-white/[0.07] shadow-[0_2px_12px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none p-5"
 
 /**
  * While the guide is open the person keeps jumping to Shortcuts / MacroDroid; the

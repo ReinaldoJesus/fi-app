@@ -1,4 +1,6 @@
 "use client"
+import Switch from "@/components/Switch"
+import { IconTile } from "./ui"
 import { useEffect, useState } from "react"
 import { api } from "@/lib/api/client"
 
@@ -100,8 +102,9 @@ export default function PushSettings() {
 
   const hint = "text-[12px] text-[#86868b] mt-0.5"
   return (
-    <div className="py-3.5">
-      <div className="flex items-center justify-between gap-4">
+    <div className="px-4 py-3.5">
+      <div className="flex items-center gap-3.5">
+        <IconTile icon="bell" color="#ff3b30" />
         <div className="flex-1 min-w-0">
           <p className="text-[14px] font-medium text-[#1d1d1f] dark:text-white">Notificaciones en este dispositivo</p>
           {status.kind === "loading" && <p className={hint}>Revisando…</p>}
@@ -119,24 +122,16 @@ export default function PushSettings() {
           )}
         </div>
         {status.kind === "ready" && (
-          <button
-            type="button"
-            role="switch"
-            aria-checked={status.subscribed}
-            disabled={busy}
-            onClick={() => (status.subscribed ? disable(status.publicKey) : enable(status.publicKey))}
-            className={`relative w-11 h-6 rounded-full transition-colors duration-200 flex-shrink-0 ${status.subscribed ? "bg-[#34c759]" : "bg-[#e5e5ea] dark:bg-[#3a3a3c]"} ${busy ? "opacity-50" : ""}`}
-          >
-            <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform duration-200 ${status.subscribed ? "translate-x-5" : "translate-x-0"}`} />
-          </button>
+          <Switch checked={status.subscribed} disabled={busy} label="Notificaciones en este dispositivo"
+            onChange={() => (status.subscribed ? disable(status.publicKey) : enable(status.publicKey))} />
         )}
       </div>
       {status.kind === "ready" && status.subscribed && (
-        <button type="button" onClick={test} disabled={busy} className="mt-2 text-[12px] text-[#007aff] font-medium hover:opacity-70 disabled:opacity-40">
+        <button type="button" onClick={test} disabled={busy} className="mt-2 ml-[44px] text-[12px] text-[#007aff] font-medium hover:opacity-70 disabled:opacity-40">
           Enviar notificación de prueba
         </button>
       )}
-      {message && <p className={`mt-1.5 text-[12px] ${message.ok ? "text-[#34c759]" : "text-[#ff3b30]"}`}>{message.text}</p>}
+      {message && <p className={`mt-1.5 ml-[44px] text-[12px] ${message.ok ? "text-[#34c759]" : "text-[#ff3b30]"}`}>{message.text}</p>}
     </div>
   )
 }
