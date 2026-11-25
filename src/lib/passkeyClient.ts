@@ -2,6 +2,7 @@
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from "@simplewebauthn/browser"
 import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/types"
 import { api } from "@/lib/api/client"
+import { UNLOCKED_KEY } from "@/lib/appLock"
 
 /** Face ID / Touch ID / fingerprint helpers for the browser. */
 
@@ -37,7 +38,11 @@ export async function addPasskey(): Promise<Result<{ deviceName: string }>> {
     return { ok: false, ...explain(err) }
   }
   const r = await api.me.passkeys.register(response as unknown as Record<string, unknown>)
-  return r.ok ? { ok: true, data: r.data } : { ok: false, error: r.error }
+  if (!r.ok) return { ok: false, error: r.error }
+  // Face ID on this device: the app locks with it from now on (already unlocked right now).
+  markSessionUnlocked()
+  setAppLock(true)
+  return { ok: true, data: r.data }
 }
 
 /** Sign in: returns the one-time ticket for signIn("passkey", { ticket }). */
@@ -51,7 +56,11 @@ export async function passkeyLoginTicket(): Promise<Result<string>> {
     return { ok: false, ...explain(err) }
   }
   const r = await api.auth.passkeyLogin(response as unknown as Record<string, unknown>)
-  return r.ok ? { ok: true, data: r.data.ticket } : { ok: false, error: r.error }
+  if (!r.ok) return { ok: false, error: r.error }
+  // Signed in with Face ID here: this device locks with it too.
+  markSessionUnlocked()
+  setAppLock(true)
+  return { ok: true, data: r.data.ticket }
 }
 
 /** App lock: proves it's still the account's owner holding the phone. */
@@ -68,7 +77,12 @@ export async function passkeyUnlock(): Promise<Result<true>> {
   return r.ok ? { ok: true, data: true } : { ok: false, error: r.error }
 }
 
-// ── App lock preference (per device) ─────────────────────────────────────────
+// ── App lock (per device: on wherever Face ID was activated or used) ─────────
+
+/** Signing in just now counts as unlocking, so the lock doesn't ask right after. */
+export function markSessionUnlocked() {
+  try { sessionStorage.setItem(UNLOCKED_KEY, "1") } catch { /* ignore */ }
+}
 
 const LOCK_KEY = "clarifi-app-lock"
 export const LOCK_EVENT = "clarifi-app-lock"

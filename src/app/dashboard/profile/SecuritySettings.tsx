@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { api, type Passkey } from "@/lib/api/client"
-import Switch from "@/components/Switch"
 import { FaceIdIcon } from "@/components/PasskeyLoginButton"
 import { LOCK_EVENT, addPasskey, appLockOn, biometricName, passkeysSupported, setAppLock } from "@/lib/passkeyClient"
 import { Group, IconTile } from "./ui"
@@ -56,7 +55,7 @@ export default function SecuritySettings() {
 
   return (
     <Group title="Seguridad"
-      footer={`El bloqueo pide ${name} al abrir Clarifi y después de 5 minutos fuera, solo en este dispositivo. Tu contraseña sigue funcionando siempre.`}>
+      footer={`Con ${name} activo, Clarifi lo pide al abrirla y después de 5 minutos fuera. Si no te reconoce, entras con tu contraseña. Para apagarlo, quita el dispositivo de la lista.`}>
       {/* Add this device */}
       <div className="px-4 py-3.5">
         <div className="flex items-center gap-3.5">
@@ -100,15 +99,18 @@ export default function SecuritySettings() {
         ))}
       </AnimatePresence>
 
-      {/* App lock */}
+      {/* App lock: always on where Face ID is active */}
       <div className="flex items-center gap-3.5 px-4 py-3.5">
         <IconTile icon="lock" color="#5e5ce6" />
         <div className="flex-1 min-w-0">
-          <p className="text-[14px] font-medium text-[#1d1d1f] dark:text-white">Bloquear con {name}</p>
-          <p className="text-[12px] text-[#86868b] mt-0.5 leading-snug">{hasKeys ? "Pide tu cara o huella para abrir la app." : `Primero activa ${name} arriba.`}</p>
+          <p className="text-[14px] font-medium text-[#1d1d1f] dark:text-white">Bloqueo con {name}</p>
+          <p className="text-[12px] text-[#86868b] mt-0.5 leading-snug">
+            {lock ? "Activo en este dispositivo." : hasKeys ? `Se activa en cada dispositivo donde actives o uses ${name}.` : `Se activa solo al activar ${name}.`}
+          </p>
         </div>
-        <Switch checked={lock} disabled={!hasKeys} label={`Bloquear con ${name}`} color="#5e5ce6"
-          onChange={on => { setAppLock(on); try { if (on) sessionStorage.setItem("clarifi-unlocked", "1") } catch { /* ignore */ } }} />
+        <span className={`flex-shrink-0 text-[12px] font-semibold px-2.5 py-1 rounded-full ${lock ? "bg-[#34c759]/[0.12] text-[#248a3d] dark:text-[#30d158]" : "bg-black/[0.05] dark:bg-white/[0.08] text-[#86868b]"}`}>
+          {lock ? "Activo" : "Apagado"}
+        </span>
       </div>
     </Group>
   )

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react"
 import { signIn } from "next-auth/react"
 import { AnimatePresence, motion } from "motion/react"
-import { biometricName, passkeyLoginTicket, passkeysSupported } from "@/lib/passkeyClient"
+import { biometricName, markSessionUnlocked, passkeyLoginTicket, passkeysSupported } from "@/lib/passkeyClient"
 import { LoadingScreen } from "@/components/BrandLoader"
 
 /** Face ID outline (also reads fine as a generic "biometric" glyph). */
@@ -23,6 +23,8 @@ export default function PasskeyLoginButton() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    // Any sign-in from this screen (password, Google, Face ID) counts as unlocking.
+    markSessionUnlocked()
     // eslint-disable-next-line react-hooks/set-state-in-effect -- browser capability, client-only
     setSupported(passkeysSupported())
     setName(biometricName())
