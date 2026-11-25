@@ -4,6 +4,7 @@ import { getSummary } from "@/server/services/reports"
 import { generateDueRecurring } from "@/server/services/recurring"
 import { getOnboarding } from "@/server/services/insights"
 import { getUserCountry } from "@/server/services/profile"
+import { owedTotal } from "@/server/services/splits"
 import NewTransactionButton from "./components/NewTransactionButton"
 import NewAccountButton from "./components/NewAccountButton"
 import OnboardingBanner from "./components/OnboardingBanner"
@@ -49,7 +50,7 @@ export default async function DashboardPage() {
   const month = new Intl.DateTimeFormat("es-CL", { month: "long", year: "numeric" }).format(new Date())
 
   // Onboarding steps status
-  const [onboarding, country] = await Promise.all([getOnboarding(userId), getUserCountry(userId)])
+  const [onboarding, country, owed] = await Promise.all([getOnboarding(userId), getUserCountry(userId), owedTotal(userId)])
 
   // Full-page onboarding for brand-new users
   if (accounts.length === 0) {
@@ -255,6 +256,20 @@ export default async function DashboardPage() {
       </StaggerItem>
 
       {!onboarding.completed && <StaggerItem><OnboardingBanner steps={onboarding.steps} percent={onboarding.percent} /></StaggerItem>}
+
+      {owed > 0 && (
+        <StaggerItem>
+          <Link href="/dashboard/shared"
+            className="flex items-center gap-3.5 rounded-2xl border border-[#ff9500]/25 bg-gradient-to-r from-[#ff9500]/[0.10] to-[#ff5e3a]/[0.05] px-4 py-3.5 hover:from-[#ff9500]/[0.14] active:scale-[0.99] transition-all">
+            <span className="text-[22px]">👥</span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-[#c76a00] dark:text-[#ff9f0a]">Te deben</span>
+              <PrivateAmount countUp value={clp(owed)} className="block text-[17px] font-semibold tabular-nums text-[#1d1d1f] dark:text-white" />
+            </span>
+            <span className="text-[13px] font-semibold text-[#ff9500]">Ver →</span>
+          </Link>
+        </StaggerItem>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
 

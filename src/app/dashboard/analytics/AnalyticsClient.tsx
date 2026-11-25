@@ -5,7 +5,7 @@ import { motion } from "motion/react"
 import { CountUp, ProgressBar, Reveal, Stagger, StaggerItem } from "@/components/motion"
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, PieChart, Pie, Cell,
+  ResponsiveContainer, PieChart, Pie, Cell, AreaChart, Area,
 } from "recharts"
 
 type MonthData = { label: string; income: number; expense: number; savings: number }
@@ -40,7 +40,7 @@ function CustomPieTooltip({ active, payload }: { active?: boolean; payload?: { n
 
 export default function AnalyticsClient({
   months, byCategory, budgetMap,
-  avgMonthlyExpense, projectedExpense, today, daysInMonth, period, netWorth,
+  avgMonthlyExpense, projectedExpense, today, daysInMonth, period, netWorth, netWorthHistory,
 }: {
   months: MonthData[]
   byCategory: CatData[]
@@ -51,6 +51,7 @@ export default function AnalyticsClient({
   daysInMonth: number
   period: number
   netWorth: number
+  netWorthHistory: { label: string; value: number }[]
 }) {
   const mounted = useMounted()
   const router = useRouter()
@@ -177,6 +178,56 @@ export default function AnalyticsClient({
           </div>
         </Reveal>
       )}
+
+      {/* Net worth over time */}
+      {netWorthHistory.length > 1 && (() => {
+        const first = netWorthHistory[0].value
+        const change = netWorth - first
+        const up = change >= 0
+        const color = up ? "#007aff" : "#ff3b30"
+        return (
+          <Reveal className="bg-white dark:bg-[#1c1c1e] rounded-2xl border border-black/[0.09] dark:border-white/[0.07] shadow-[0_2px_12px_rgba(0,0,0,0.07),0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none p-5 mb-6">
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div>
+                <p className="text-[11px] font-semibold text-[#86868b] uppercase tracking-wide">Patrimonio neto</p>
+                <CountUp value={fmt(netWorth)} className="block mt-1 text-[24px] font-semibold tabular-nums text-[#1d1d1f] dark:text-white" />
+              </div>
+              <span className={`mt-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[12px] font-semibold ${up ? "bg-[#34c759]/10 text-[#248a3d] dark:text-[#30d158]" : "bg-[#ff3b30]/10 text-[#ff3b30]"}`}>
+                {up ? "↑" : "↓"} {fmt(Math.abs(change))}
+                <span className="font-medium opacity-70">en {period} meses</span>
+              </span>
+            </div>
+            {mounted ? (
+              <ResponsiveContainer width="100%" height={170}>
+                <AreaChart data={netWorthHistory} margin={{ left: 0, right: 4, top: 4, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="nw-fill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={color} stopOpacity={0.28} />
+                      <stop offset="100%" stopColor={color} stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(0,0,0,0.05)" vertical={false} />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#86868b" }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 10, fill: "#86868b" }} axisLine={false} tickLine={false} width={44} domain={["auto", "auto"]}
+                    tickFormatter={v => Math.abs(v) >= 1000000 ? `${(v / 1000000).toFixed(1)}M` : Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(0)}K` : String(v)} />
+                  <Tooltip content={({ active, payload, label }) => active && payload?.length ? (
+                    <div className="bg-white dark:bg-[#2c2c2e] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-3 py-2 shadow-lg text-[12px]">
+                      <p className="font-semibold text-[#1d1d1f] dark:text-white mb-0.5">{label === "Hoy" ? "Hoy" : `Fin de ${label}`}</p>
+                      <p style={{ color }}>{fmt(payload[0].value as number)}</p>
+                    </div>
+                  ) : null} cursor={{ stroke: color, strokeOpacity: 0.25 }} />
+                  <Area type="monotone" dataKey="value" stroke={color} strokeWidth={2.5} fill="url(#nw-fill)"
+                    dot={{ r: 3, fill: color, strokeWidth: 0 }} activeDot={{ r: 5 }}
+                    animationBegin={150} animationDuration={1300} animationEasing="ease-out" />
+                </AreaChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-[170px] bg-[#f5f5f7] dark:bg-white/[0.04] rounded-xl animate-pulse" />
+            )}
+            <p className="text-[11px] text-[#86868b] mt-2">Lo que tienes menos lo que debes, al cierre de cada mes.</p>
+          </Reveal>
+        )
+      })()}
 
       {/* Bar chart */}
       <Reveal className="bg-white dark:bg-[#1c1c1e] rounded-2xl border border-black/[0.09] dark:border-white/[0.07] shadow-[0_2px_12px_rgba(0,0,0,0.07),0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none p-5 mb-6">

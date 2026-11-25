@@ -126,6 +126,15 @@ export async function getAnalytics(userId: string, months = 6) {
     monthsArr.push({ label: label.charAt(0).toUpperCase() + label.slice(1), income, expense, savings: income - expense })
   }
 
+  // Net worth at the end of each month: today's balances minus what came in / went out since.
+  // Transfers move money between the user's own accounts, so they don't change it.
+  const netWorthHistory = monthsArr.map((m, idx) => {
+    const i = months - 1 - idx
+    const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 1)
+    const after = txs.reduce((sum, t) => t.date >= end ? sum + (t.type === "INCOME" ? num(t.amount) : -num(t.amount)) : sum, 0)
+    return { label: i === 0 ? "Hoy" : m.label, value: Math.round(i === 0 ? netWorth : netWorth - after) }
+  })
+
   const catMap: Record<string, { name: string; color: string; icon: string | null; amount: number }> = {}
   for (const t of txs) {
     if (t.type !== "EXPENSE" || t.date.getFullYear() !== now.getFullYear() || t.date.getMonth() !== now.getMonth()) continue
@@ -143,7 +152,7 @@ export async function getAnalytics(userId: string, months = 6) {
   const currentExpense = monthsArr[monthsArr.length - 1]?.expense ?? 0
   const projectedExpense = today > 0 ? Math.round((currentExpense / today) * daysInMonth) : 0
 
-  return { months: monthsArr, byCategory, categories, budgetMap, avgMonthlyExpense, projectedExpense, today, daysInMonth, netWorth }
+  return { months: monthsArr, byCategory, categories, budgetMap, avgMonthlyExpense, projectedExpense, today, daysInMonth, netWorth, netWorthHistory }
 }
 
 export type AppNotification = {

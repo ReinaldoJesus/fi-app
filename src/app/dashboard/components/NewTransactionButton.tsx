@@ -33,6 +33,9 @@ export default function NewTransactionButton({
   const [formKey, setFormKey] = useState(0)
   const [accountId, setAccountId] = useState("")
   const [showNotes, setShowNotes] = useState(false)
+  // "Lo pagué yo y lo comparto": names of the others; each owes an equal part.
+  const [showSplit, setShowSplit] = useState(false)
+  const [splitWith, setSplitWith] = useState("")
   const today = new Date().toLocaleDateString("en-CA")
 
   const budgetInfo = type === "EXPENSE" && selectedCategoryId && budgetStatus?.[selectedCategoryId]
@@ -57,6 +60,8 @@ export default function NewTransactionButton({
     setDescription("")
     setCategoryTouched(false)
     setShowNotes(false)
+    setShowSplit(false)
+    setSplitWith("")
     setSelectedCategoryId(defaultCategory(t, hints))
     setAccountId(defaultAccount(hints))
     setFormKey(k => k + 1)
@@ -87,10 +92,16 @@ export default function NewTransactionButton({
   }
 
   const typed = Number(amount) || 0
+  const splitNames = splitWith.split(/[,;]+| y /).map(n => n.trim()).filter(Boolean).slice(0, 20)
+  const splitShare = splitNames.length ? Math.round(typed / (splitNames.length + 1)) : 0
   const typeSuggestions = hints?.suggestions.filter(s => s.type === type) ?? []
 
   const [state, action, pending] = useActionState(async (_: unknown, formData: FormData) => {
     const result = await api.transactions.create(formData)
+    if (result.ok && type === "EXPENSE" && showSplit && splitNames.length && splitShare > 0) {
+      const r = await api.splits.create({ transactionId: result.data.id, people: splitNames.map(person => ({ person, amount: splitShare })) })
+      if (r.error) return { ok: false as const, error: `El gasto se guardó, pero no se pudo dividir: ${r.error}` }
+    }
     if (!result.error) {
       dialogRef.current?.close()
       router.refresh()
@@ -169,6 +180,27 @@ export default function NewTransactionButton({
                 + Agregar nota
               </button>
             )}
+
+            {type === "EXPENSE" && (showSplit ? (
+              <div className="rounded-xl border border-[#ff9500]/25 bg-[#ff9500]/[0.06] p-3">
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className={labelCls + " mb-0"}>👥 ¿Con quién lo compartes?</label>
+                  <button type="button" onClick={() => { setShowSplit(false); setSplitWith("") }} className="text-[11px] font-semibold text-[#86868b]">Quitar</button>
+                </div>
+                <input value={splitWith} onChange={e => setSplitWith(e.target.value)} autoFocus autoComplete="off"
+                  placeholder="Ej: Juan, Caro, Pedro" className={inputCls} />
+                <p className="mt-1.5 text-[11px] text-[#86868b] leading-snug">
+                  {splitNames.length && typed > 0
+                    ? <>Son {splitNames.length + 1} con tú: cada uno pone <b className="text-[#1d1d1f] dark:text-white">{fmt(splitShare)}</b>. Te deben {fmt(splitShare * splitNames.length)}; lo ves en <b>Compartidos</b>.</>
+                    : "Separa los nombres con comas. Se divide en partes iguales (las puedes cambiar después)."}
+                </p>
+              </div>
+            ) : (
+              <button type="button" onClick={() => setShowSplit(true)}
+                className="block text-[12px] font-medium text-[#ff9500] hover:opacity-70 transition-opacity">
+                👥 Lo pagué yo y lo comparto
+              </button>
+            ))}
 
             <div><label className={labelCls}>Fecha</label>
               <input name="date" type="date" defaultValue={today} required className={inputCls} /></div>

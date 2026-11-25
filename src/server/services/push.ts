@@ -160,6 +160,72 @@ async function alertsForUser(user: { id: string; notifSubscriptions: boolean; no
   return sent
 }
 
+const ymd = (p: { year: number; month: number; day: number }) =>
+  `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`
+
+/** Calendar day (Chile) `offset` days from today. */
+const dayFromToday = (offset: number) => todayParts(new Date(Date.now() + offset * 86_400_000))
+
+/**
+ * Monday's summary of last week (Mon–Sun): what was spent, the change against
+ * the week before, the category that took the most and what's left of the
+ * month's budgets.
+ */
+export async function weeklySummary(userId: string): Promise<PushPayload | null> {
+  const t = todayParts()
+  const weekday = new Date(Date.UTC(t.year, t.month - 1, t.day)).getUTCDay() // 0 Sun … 1 Mon
+  const back = (weekday + 6) % 7 // days since this Monday
+  const lastMon = ymd(dayFromToday(-back - 7))
+  const thisMon = ymd(dayFromToday(-back))
+  const prevMon = ymd(dayFromToday(-back - 14))
+
+  const txs = await prisma.transaction.findMany({
+    where: { userId, type: "EXPENSE", date: { gte: new Date(Date.now() - (back + 16) * 86_400_000) } },
+    select: { amount: true, date: true, category: { select: { name: true } } },
+  })
+  let week = 0, prev = 0
+  const byCat = new Map<string, number>()
+  for (const tx of txs) {
+    const d = ymd(todayParts(tx.date))
+    const amount = Number(tx.amount)
+    if (d >= lastMon && d < thisMon) {
+      week += amount
+      const c = tx.category?.name ?? "Sin categoría"
+      byCat.set(c, (byCat.get(c) ?? 0) + amount)
+    } else if (d >= prevMon && d < lastMon) prev += amount
+  }
+  if (!week && !prev) return null
+
+  const parts: string[] = []
+  if (prev > 0) {
+    const pct = Math.round(((week - prev) / prev) * 100)
+    parts.push(pct === 0 ? "Igual que la semana anterior" : `${pct > 0 ? "↑" : "↓"} ${Math.abs(pct)}% vs la semana anterior`)
+  }
+  const top = [...byCat].sort((a, b) => b[1] - a[1])[0]
+  if (top) parts.push(`Más en ${top[0]} (${fmtCurrency(top[1])})`)
+  const month = await getBudgetMonth(userId, t.month, t.year)
+  const budget = month.items.reduce((s, i) => s + (i.budget ?? 0), 0)
+  if (budget > 0) {
+    const left = budget - month.items.reduce((s, i) => s + (i.budget ? i.spent : 0), 0)
+    parts.push(left >= 0 ? `Te quedan ${fmtCurrency(left)} del presupuesto del mes` : `Vas ${fmtCurrency(-left)} sobre el presupuesto del mes`)
+  }
+  return {
+    title: week > 0 ? `Tu semana: gastaste ${fmtCurrency(week)}` : "Tu semana: sin gastos anotados",
+    body: parts.join(" · ") || "Revisa tus movimientos de la semana.",
+    url: "/dashboard/analytics",
+    tag: "weekly",
+  }
+}
+
+/** Sends the weekly summary once per week (Mondays). */
+async function weeklyForUser(userId: string) {
+  const t = todayParts()
+  if (new Date(Date.UTC(t.year, t.month - 1, t.day)).getUTCDay() !== 1) return 0
+  const payload = await weeklySummary(userId)
+  if (!payload || !(await claimDelivery(userId, `weekly:${ymd(t)}`))) return 0
+  return (await sendToUser(userId, payload)).sent ? 1 : 0
+}
+
 /**
  * Daily job (Vercel Cron, 09:00 Chile): generates due recurring movements for
  * everyone, sends push alerts, and prunes expired operational data.
@@ -180,11 +246,11 @@ export async function runDailyJob() {
   if (pushConfigured()) {
     const users = await prisma.user.findMany({
       where: { pushSubscriptions: { some: {} } },
-      select: { id: true, notifSubscriptions: true, notifBudget: true },
+      select: { id: true, notifSubscriptions: true, notifBudget: true, notifWeekly: true },
     })
     for (const u of users) {
       try {
-        const sent = await alertsForUser(u)
+        const sent = (await alertsForUser(u)) + (u.notifWeekly ? await weeklyForUser(u.id) : 0)
         result.alertsSent += sent
         if (sent) result.usersNotified++
       } catch (err) {
@@ -198,6 +264,8 @@ export async function runDailyJob() {
   const now = new Date()
   await prisma.passwordResetToken.deleteMany({ where: { expiresAt: { lt: now } } })
   await prisma.rateLimit.deleteMany({ where: { resetAt: { lt: now } } })
-  await prisma.notificationDelivery.deleteMany({ where: { sentAt: { lt: new Date(Date.now() - 400 * 86_400_000) } } })
+  // "dismiss-…" rows are choices ("this isn't a subscription"), not sent alerts: keep them.
+  await prisma.notificationDelivery.deleteMany({ where: { sentAt: { lt: new Date(Date.now() - 400 * 86_400_000) }, NOT: { key: { startsWith: "dismiss-" } } } })
+  await prisma.authChallenge.deleteMany({ where: { expiresAt: { lt: now } } })
   return result
 }

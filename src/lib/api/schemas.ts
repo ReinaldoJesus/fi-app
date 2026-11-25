@@ -240,6 +240,7 @@ export const ProfileUpdate = z.object({
   notifSubscriptions: bool.optional(),
   notifInactivity: bool.optional(),
   notifBudget: bool.optional(),
+  notifWeekly: bool.optional(),
   hideAmountsOnStart: bool.optional(),
   defaultAccountId: optionalId(),
 })
@@ -313,6 +314,39 @@ export const WalletCardAssign = z.object({
   accountId: z.string().min(1, "Elige una cuenta"),
   moveExisting: z.boolean().default(true),
 })
+
+// ── Face ID / passkeys ───────────────────────────────────────────────────────
+
+/** The browser's WebAuthn answer (@simplewebauthn/browser), checked in depth by the server library. */
+const WebAuthnResponse = z.looseObject({
+  id: z.string().min(1).max(1024),
+  rawId: z.string().min(1).max(1024),
+  type: z.literal("public-key"),
+  response: z.looseObject({ clientDataJSON: z.string().min(1).max(8192) }),
+})
+
+export const PasskeyRegister = z.object({ response: WebAuthnResponse })
+export const PasskeyAssertion = z.object({ response: WebAuthnResponse })
+
+// ── Shared expenses ──────────────────────────────────────────────────────────
+
+export const SplitCreate = z.object({
+  transactionId: id("El movimiento"),
+  people: z.array(z.object({
+    person: requiredText("El nombre", 60),
+    amount: positiveMoney("Su parte"),
+  })).min(1, "Agrega al menos una persona").max(20),
+})
+
+export const SplitSettle = z.object({
+  /** Where the money arrived; defaults to the account the expense was paid from. */
+  accountId: optionalId(),
+  date: z.preprocess(blankToUndefined, dateInput.optional()),
+})
+
+// ── Detected subscriptions ───────────────────────────────────────────────────
+
+export const SubscriptionCandidateDismiss = z.object({ key: z.string().trim().min(1).max(120) })
 
 export const AnalyticsQuery = z.object({ months: z.coerce.number().int().min(3).max(24).default(6) })
 

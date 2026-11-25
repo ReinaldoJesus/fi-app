@@ -3,6 +3,7 @@ import { useRef, useActionState, useTransition, useState } from "react"
 import { useRouter } from "next/navigation"
 import { api } from "@/lib/api/client"
 import ConfirmDialog from "@/components/ConfirmDialog"
+import DetectedSubscriptions from "./DetectedSubscriptions"
 import { POPULAR_SUBSCRIPTIONS as POPULAR } from "@/lib/suggestions"
 
 type Sub = {
@@ -261,6 +262,8 @@ export default function SubscriptionsClient({ initialSubs, shareOfIncome }: {
           Agregar
         </button>
       </div>
+
+      <DetectedSubscriptions />
 
       {/* Totals */}
       <div className="bg-white dark:bg-[#1c1c1e] rounded-2xl border border-black/[0.09] dark:border-white/[0.07] shadow-[0_2px_12px_rgba(0,0,0,0.07),0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none p-5 mb-6">

@@ -7,6 +7,7 @@ import { LoadingScreen } from "@/components/BrandLoader"
 import SubmitOverlay from "@/components/SubmitOverlay"
 import { ClearOfflinePages } from "@/components/ServiceWorker"
 import { FormAlert, IconInput, SubmitButton } from "@/components/AuthField"
+import PasskeyLoginButton from "@/components/PasskeyLoginButton"
 
 export default function LoginPage({ searchParams }: { searchParams: Promise<{ reset?: string }> }) {
   const { reset } = use(searchParams)
@@ -39,6 +40,8 @@ export default function LoginPage({ searchParams }: { searchParams: Promise<{ re
             </div>
             <SubmitButton pending={pending} pendingLabel="Ingresando…" className="mt-1">Ingresar</SubmitButton>
           </form>
+
+          <PasskeyLoginButton />
 
           <Link href="/signup"
             className="mt-2.5 w-full flex items-center justify-center py-3 bg-[#f5f5f7] dark:bg-white/[0.06] hover:opacity-80 active:scale-[0.97] text-[#1d1d1f] dark:text-white font-semibold rounded-xl text-[14px] transition-all">

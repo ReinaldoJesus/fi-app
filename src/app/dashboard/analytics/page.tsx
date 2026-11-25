@@ -20,6 +20,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         daysInMonth={data.daysInMonth}
         period={period}
         netWorth={data.netWorth}
+        netWorthHistory={data.netWorthHistory}
       />
     </div>
   )

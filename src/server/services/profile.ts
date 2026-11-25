@@ -11,7 +11,7 @@ import { reportError } from "./monitoring"
 
 const profileSelect = {
   id: true, name: true, email: true, image: true, theme: true,
-  budgetCarryOver: true, notifSubscriptions: true, notifInactivity: true, notifBudget: true,
+  budgetCarryOver: true, notifSubscriptions: true, notifInactivity: true, notifBudget: true, notifWeekly: true,
   hideAmountsOnStart: true, defaultAccountId: true, country: true, createdAt: true,
 } as const
 

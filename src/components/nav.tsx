@@ -47,6 +47,10 @@ export const NAV: NavItem[] = [
     icon: <Icon><path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></Icon>,
   },
   {
+    href: "/dashboard/shared", label: "Gastos compartidos", shortLabel: "Compartidos", section: "Planificación", mobile: false,
+    icon: <Icon><circle cx="9" cy="8" r="3.2" /><path strokeLinecap="round" d="M3 19c.6-3 3-4.8 6-4.8s5.4 1.8 6 4.8" /><path strokeLinecap="round" d="M15.5 5.2a3 3 0 010 5.6M17.5 14.6c1.8.6 3 2.1 3.5 4.4" /></Icon>,
+  },
+  {
     href: "/dashboard/analytics", label: "Análisis", section: "Herramientas", mobile: true,
     icon: <Icon><path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></Icon>,
   },

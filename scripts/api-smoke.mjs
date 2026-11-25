@@ -518,6 +518,80 @@ console.log("\nbulk delete")
   check("bulk delete with an empty list → 422", (await call("POST", "/api/v1/transactions/bulk-delete", { ids: [] })).status === 422)
 }
 
+// ── Shared expenses: Juan and Caro owe part of a dinner ─────────────────────
+console.log("\nshared expenses")
+{
+  const b0 = await balanceOf(B.id)
+  const dinner = (await call("POST", "/api/v1/transactions", { type: "EXPENSE", amount: 30000, accountId: A.id, categoryId: food.id, description: "QA cena", date: "2026-11-20" })).data
+  const created = await call("POST", "/api/v1/splits", { transactionId: dinner.id, people: [{ person: "Juan", amount: 10000 }, { person: "Caro", amount: 10000 }] })
+  check("split → 201, owed 20000 in two people", created.status === 201 && created.data.owedTotal === 20000 && created.data.people.length === 2, created)
+  check("split the whole bill → 400 (your part must stay > 0)",
+    (await call("POST", "/api/v1/splits", { transactionId: dinner.id, people: [{ person: "Pedro", amount: 10000 }] })).status === 400)
+  check("split an income → 400", (await call("POST", "/api/v1/splits", { transactionId: (await call("POST", "/api/v1/transactions", { type: "INCOME", amount: 1, accountId: A.id, description: "QA ingreso" })).data.id, people: [{ person: "X", amount: 1 }] })).status === 400)
+  check("split someone else's movement → 404", (await call("POST", "/api/v1/splits", { transactionId: "not-mine", people: [{ person: "X", amount: 1 }] })).status === 404)
+  const juan = created.data.pending.find(s => s.person === "Juan")
+  const caro = created.data.pending.find(s => s.person === "Caro")
+
+  const aBefore = await balanceOf(A.id)
+  const s1 = await call("POST", `/api/v1/splits/${juan.id}/settle`, {})
+  check("Juan paid (same account) → owed 10000", s1.status === 200 && s1.data.owedTotal === 10000, s1)
+  check("…the dinner shrinks to 20000", (await call("GET", `/api/v1/transactions/${dinner.id}`)).data.amount === 20000)
+  check("…account A gets the 10000 back", (await balanceOf(A.id)) === aBefore + 10000, { aBefore, now: await balanceOf(A.id) })
+  check("settle twice → 400", (await call("POST", `/api/v1/splits/${juan.id}/settle`, {})).status === 400)
+
+  const s2 = await call("POST", `/api/v1/splits/${caro.id}/settle`, { accountId: B.id })
+  check("Caro paid into savings → nothing owed", s2.status === 200 && s2.data.owedTotal === 0 && s2.data.settled.length >= 2, s2)
+  check("…dinner is now only your part (10000)", (await call("GET", `/api/v1/transactions/${dinner.id}`)).data.amount === 10000)
+  check("…savings got 10000 by transfer", (await balanceOf(B.id)) === b0 + 10000, { b0, now: await balanceOf(B.id) })
+  check("delete a paid share → 404 (history stays)", (await call("DELETE", `/api/v1/splits/${caro.id}`)).status === 404)
+
+  const other = (await call("POST", "/api/v1/splits", { transactionId: dinner.id, people: [{ person: "Pedro", amount: 2000 }] })).data.pending[0]
+  check("delete a pending share", (await call("DELETE", `/api/v1/splits/${other.id}`)).status === 200)
+  await call("DELETE", `/api/v1/transactions/${dinner.id}`)
+  check("deleting the movement removes its shares", (await call("GET", "/api/v1/splits")).data.pending.every(s => s.transaction.id !== dinner.id))
+}
+
+// ── Detected subscriptions: the same charge two months in a row ────────────
+console.log("\ndetected subscriptions")
+{
+  const now = new Date()
+  const ymd = d => d.toISOString().slice(0, 10)
+  const thisMonth = ymd(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 3, 12)))
+  const lastMonth = ymd(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 3, 12)))
+  const ids = []
+  for (const date of [lastMonth, thisMonth]) ids.push((await call("POST", "/api/v1/transactions", { type: "EXPENSE", amount: 7990, accountId: A.id, description: "QA Streamflix", date })).data.id)
+  for (let i = 0; i < 4; i++) ids.push((await call("POST", "/api/v1/transactions", { type: "EXPENSE", amount: 3000 + i, accountId: A.id, description: "QA Uberish", date: thisMonth })).data.id)
+  const c = await call("GET", "/api/v1/subscriptions/candidates")
+  const hit = c.data?.find(x => x.name === "QA Streamflix")
+  check("monthly charge suggested as subscription", !!hit && hit.amount === 7990 && hit.billingDay === 3 && hit.months >= 2, c.data)
+  check("several times a month (Uber) is not suggested", !c.data?.some(x => x.name === "QA Uberish"))
+  check("dismiss → 200", (await call("DELETE", "/api/v1/subscriptions/candidates", { key: hit?.key ?? "x" })).status === 200)
+  check("dismissed one is not suggested again", !(await call("GET", "/api/v1/subscriptions/candidates")).data?.some(x => x.name === "QA Streamflix"))
+  await call("POST", "/api/v1/transactions/bulk-delete", { ids })
+}
+
+// ── Weekly summary, net worth history, passkey options ─────────────────────
+console.log("\nweekly summary · net worth · passkeys")
+{
+  const an = await call("GET", "/api/v1/reports/analytics?months=3")
+  const hist = an.data?.netWorthHistory
+  check("net worth history: one point per month, today = net worth", Array.isArray(hist) && hist.length === 3 && hist[2].label === "Hoy" && hist[2].value === Math.round(an.data.netWorth), hist)
+
+  const w = await call("GET", "/api/v1/me/weekly-summary")
+  check("weekly summary preview → 200", w.status === 200 && (w.data === null || (typeof w.data.title === "string" && typeof w.data.body === "string")), w)
+  check("weekly toggle saved", (await call("PATCH", "/api/v1/me", { notifWeekly: false })).data?.notifWeekly === false)
+  await call("PATCH", "/api/v1/me", { notifWeekly: true })
+
+  const opts = await call("POST", "/api/v1/me/passkeys/options")
+  check("passkey registration options (challenge, discoverable)", opts.status === 200 && typeof opts.data?.challenge === "string" && opts.data?.authenticatorSelection?.residentKey === "required", opts)
+  check("passkey list → 200", (await call("GET", "/api/v1/me/passkeys")).status === 200)
+  const login = await call("GET", "/api/v1/auth/passkey")
+  check("passkey login options (public)", login.status === 200 && typeof login.data?.challenge === "string", login)
+  const fake = await call("POST", "/api/v1/auth/passkey", { response: { id: "abc", rawId: "abc", type: "public-key", response: { clientDataJSON: "bm9wZQ" } } })
+  check("forged Face ID answer → rejected", fake.status === 400 || fake.status === 401, fake)
+  check("unlock without a passkey → 400", (await call("GET", "/api/v1/me/passkeys/unlock")).status === 400)
+}
+
 // ── Cleanup of what this run created (the test user itself stays) ──────────
 for (const id of [A.id, B.id, C.data.id]) await call("DELETE", `/api/v1/accounts/${id}`)
 await call("DELETE", `/api/v1/savings-goals/${goal.data.id}`)

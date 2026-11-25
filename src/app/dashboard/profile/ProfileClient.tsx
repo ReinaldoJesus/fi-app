@@ -12,6 +12,7 @@ import { logout } from "@/app/actions/auth"
 import PushSettings from "./PushSettings"
 import ShortcutsSettings from "./ShortcutsSettings"
 import WhatsAppSettings from "./WhatsAppSettings"
+import SecuritySettings from "./SecuritySettings"
 import { Group, Row, ToggleRow } from "./ui"
 import { COUNTRIES, countryOf } from "@/lib/countries"
 
@@ -22,6 +23,7 @@ type Settings = {
   notifSubscriptions: boolean
   notifInactivity: boolean
   notifBudget: boolean
+  notifWeekly: boolean
   hideAmountsOnStart: boolean
   defaultAccountId: string | null
   country: string | null
@@ -198,6 +200,10 @@ export default function ProfileClient({
         </form>
       </StaggerItem>
 
+      <StaggerItem>
+        <SecuritySettings />
+      </StaggerItem>
+
       {/* Notifications */}
       <StaggerItem>
         <Group title="Notificaciones" aside={saved}>
@@ -208,6 +214,10 @@ export default function ProfileClient({
           <ToggleRow icon="gauge" color="#ff3b30" label="Alertas de presupuesto"
             description="Cuando una categoría llega al 90% del mes."
             checked={settings.notifBudget} onChange={v => updateSetting("notifBudget", v)} />
+          <ToggleRow icon="calendar" color="#30b0c7" label="Resumen de los lunes"
+            description="Cuánto gastaste la semana pasada, en qué y cuánto te queda del mes."
+            checked={settings.notifWeekly} onChange={v => updateSetting("notifWeekly", v)} />
+          <WeeklyPreview />
           <ToggleRow icon="moon" color="#5e5ce6" label="Recordatorio diario"
             description="Si no has anotado movimientos en el día."
             checked={settings.notifInactivity} onChange={v => updateSetting("notifInactivity", v)} />
@@ -258,6 +268,40 @@ export default function ProfileClient({
         </p>
       </StaggerItem>
     </Stagger>
+  )
+}
+
+/** Shows what Monday's summary would say, and can send it now as a test. */
+function WeeklyPreview() {
+  const [state, setState] = useState<{ text: string; ok: boolean } | null>(null)
+  const [busy, setBusy] = useState(false)
+  async function preview() {
+    setBusy(true)
+    const r = await api.me.weeklySummary.preview()
+    setBusy(false)
+    setState(r.ok
+      ? r.data ? { ok: true, text: `${r.data.title}. ${r.data.body}` } : { ok: true, text: "Aún no hay gastos en las últimas dos semanas." }
+      : { ok: false, text: r.error })
+  }
+  async function send() {
+    setBusy(true)
+    const r = await api.me.weeklySummary.send()
+    setBusy(false)
+    setState(r.ok ? { ok: true, text: "Te lo enviamos a tus dispositivos." } : { ok: false, text: r.error })
+  }
+  return (
+    <div className="px-4 py-2.5 pl-[60px]">
+      <div className="flex gap-4">
+        <button type="button" onClick={preview} disabled={busy} className="text-[12px] font-semibold text-[#007aff] disabled:opacity-40">Ver cómo se ve</button>
+        <button type="button" onClick={send} disabled={busy} className="text-[12px] font-semibold text-[#007aff] disabled:opacity-40">Enviármelo ahora</button>
+      </div>
+      <AnimatePresence>
+        {state && (
+          <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}
+            className={`overflow-hidden mt-2 text-[12px] leading-snug ${state.ok ? "text-[#1d1d1f] dark:text-white" : "text-[#ff3b30]"}`}>{state.text}</motion.p>
+        )}
+      </AnimatePresence>
+    </div>
   )
 }
 

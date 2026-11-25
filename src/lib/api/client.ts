@@ -75,6 +75,17 @@ type WithId = { id: string }
 
 export type WalletCard = { card: string; accountId: string | null; payments: number; current: [string, number][] }
 export type WhatsAppStatus = { enabled: boolean; botNumber: string | null; linked: boolean; phone: string | null }
+export type Passkey = { id: string; deviceName: string; createdAt: string; lastUsedAt: string | null }
+export type Split = {
+  id: string; person: string; amount: number; settledAt: string | null; createdAt: string
+  transaction: { id: string; description: string | null; amount: number; date: string; accountId: string; accountName: string }
+}
+export type SplitsOverview = { pending: Split[]; settled: Split[]; owedTotal: number; people: { person: string; amount: number }[] }
+export type SubscriptionCandidate = { key: string; name: string; amount: number; billingDay: number; months: number; lastDate: string; category: string | null }
+export type PushPayload = { title: string; body: string; url?: string; tag?: string }
+// WebAuthn JSON exchanged with @simplewebauthn/browser (typed loosely here; the server validates it).
+type WebAuthnJSON = Record<string, unknown>
+
 export type ApiToken = { id: string; name: string; prefix: string; lastUsedAt: string | null; createdAt: string }
 
 export type SetupResult = { account: string | null; subscriptions: number; goal: string | null; budgets: number }
@@ -115,6 +126,18 @@ export const api = {
       list: () => get<WalletCard[]>("/me/cards"),
       assign: (body: In<typeof S.WalletCardAssign>) => request<{ card: string; account: { id: string; name: string }; moved: number }>("PUT", "/me/cards", body),
     },
+    passkeys: {
+      list: () => get<Passkey[]>("/me/passkeys"),
+      registrationOptions: () => post<WebAuthnJSON>("/me/passkeys/options"),
+      register: (response: WebAuthnJSON) => post<{ id: string; deviceName: string }>("/me/passkeys", { response }),
+      remove: (id: string) => del<{ deleted: true }>(`/me/passkeys/${id}`),
+      unlockOptions: () => get<WebAuthnJSON>("/me/passkeys/unlock"),
+      unlock: (response: WebAuthnJSON) => post<{ unlocked: true }>("/me/passkeys/unlock", { response }),
+    },
+    weeklySummary: {
+      preview: () => get<PushPayload | null>("/me/weekly-summary"),
+      send: () => post<{ sent: number; payload: PushPayload }>("/me/weekly-summary"),
+    },
     whatsapp: {
       status: () => get<WhatsAppStatus>("/me/whatsapp"),
       /** 6-digit code (10 min) and the wa.me link that sends it to the bot. */
@@ -126,6 +149,9 @@ export const api = {
     register: (body: In<typeof S.Register> | FormData) => post<{ id: string; email: string }>("/auth/register", body as Body),
     requestPasswordReset: (body: In<typeof S.PasswordResetRequest> | FormData) => post<{ sent: true }>("/auth/password-reset", body as Body),
     checkResetToken: (token: string) => get<{ valid: boolean }>(`/auth/password-reset${qs({ token })}`),
+    passkeyOptions: () => get<WebAuthnJSON>("/auth/passkey"),
+    /** Face ID answer → one-time ticket for signIn("passkey", { ticket }). */
+    passkeyLogin: (response: WebAuthnJSON) => post<{ ticket: string }>("/auth/passkey", { response }),
     resetPassword: (body: In<typeof S.PasswordResetConfirm> | FormData) =>
       post<{ reset: true; email: string }>("/auth/password-reset/confirm", body as Body),
   },
@@ -194,8 +220,16 @@ export const api = {
     remove: (id: string) => del<WithId>(`/savings-goals/${id}`),
     contribute: (id: string, amount: number) => post<WithId>(`/savings-goals/${id}/contributions`, { amount }),
   },
+  splits: {
+    list: () => get<SplitsOverview>("/splits"),
+    create: (body: In<typeof S.SplitCreate>) => post<SplitsOverview>("/splits", body),
+    settle: (id: string, body: In<typeof S.SplitSettle> = {}) => post<SplitsOverview>(`/splits/${id}/settle`, body),
+    remove: (id: string) => del<SplitsOverview>(`/splits/${id}`),
+  },
   subscriptions: {
     list: () => get("/subscriptions"),
+    candidates: () => get<SubscriptionCandidate[]>("/subscriptions/candidates"),
+    dismissCandidate: (key: string) => request<{ dismissed: true }>("DELETE", "/subscriptions/candidates", { key }),
     create: (body: In<typeof S.SubscriptionCreate> | FormData) => post<WithId>("/subscriptions", body as Body),
     update: (id: string, body: In<typeof S.SubscriptionUpdate> | FormData) => patch<WithId>(`/subscriptions/${id}`, body as Body),
     remove: (id: string) => del<WithId>(`/subscriptions/${id}`),

@@ -17,6 +17,7 @@ export default async function ProfilePage() {
         notifSubscriptions: user?.notifSubscriptions ?? true,
         notifInactivity: user?.notifInactivity ?? true,
         notifBudget: user?.notifBudget ?? true,
+        notifWeekly: user?.notifWeekly ?? true,
         hideAmountsOnStart: user?.hideAmountsOnStart ?? false,
         defaultAccountId: user?.defaultAccountId ?? null,
         country: user?.country ?? null,
