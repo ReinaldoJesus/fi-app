@@ -266,6 +266,5 @@ export async function runDailyJob() {
   await prisma.rateLimit.deleteMany({ where: { resetAt: { lt: now } } })
   // "dismiss-…" rows are choices ("this isn't a subscription"), not sent alerts: keep them.
   await prisma.notificationDelivery.deleteMany({ where: { sentAt: { lt: new Date(Date.now() - 400 * 86_400_000) }, NOT: { key: { startsWith: "dismiss-" } } } })
-  await prisma.authChallenge.deleteMany({ where: { expiresAt: { lt: now } } })
   return result
 }

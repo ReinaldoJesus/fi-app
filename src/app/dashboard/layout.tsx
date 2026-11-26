@@ -11,8 +11,6 @@ import { getNotifications } from "@/server/services/reports"
 import { getWhatsAppStatus } from "@/server/services/whatsapp"
 import WhatsAppFab from "@/components/WhatsAppFab"
 import { MotionRoot } from "@/components/motion"
-import AppLock from "@/components/AppLock"
-import { LOCK_BOOT } from "@/lib/appLock"
 
 export type { AppNotification } from "@/server/services/reports"
 
@@ -29,13 +27,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <>
-    {/* Hides the screen before first paint when the Face ID lock is on (see AppLock). */}
-    <script dangerouslySetInnerHTML={{ __html: LOCK_BOOT }} />
     <SessionProvider session={session}>
     <BalanceVisibilityProvider initialHidden={user?.hideAmountsOnStart ?? false}>
     <MotionRoot>
-      <AppLock />
-      <div id="dash-root" className="flex bg-[#f2f2f7] dark:bg-black min-h-screen">
+      <div className="flex bg-[#f2f2f7] dark:bg-black min-h-screen">
         <Sidebar
           userName={session.user.name ?? null}
           userEmail={session.user.email ?? null}

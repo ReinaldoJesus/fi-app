@@ -7,7 +7,6 @@ import { prisma } from "@/lib/prisma"
 import bcrypt from "bcryptjs"
 import { CredentialsSignin } from "next-auth"
 import { clientIp, hit, resetRateLimit, RULES } from "@/server/rateLimit"
-import { redeemLoginTicket } from "@/server/services/passkeys"
 
 /** Raised by authorize() when an account or connection is over its login attempts. */
 export class TooManyAttempts extends CredentialsSignin {
@@ -47,18 +46,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         if (valid) await resetRateLimit(emailKey)
 
         return valid ? user : null
-      },
-    }),
-    // Face ID / passkey: /api/v1/auth/passkey verified the signature and handed out
-    // a one-time ticket (60 s); redeeming it here starts the normal session.
-    Credentials({
-      id: "passkey",
-      name: "Face ID",
-      credentials: { ticket: { label: "Ticket", type: "text" } },
-      async authorize(credentials) {
-        const ticket = typeof credentials?.ticket === "string" ? credentials.ticket : ""
-        if (!ticket || ticket.length > 200) return null
-        return redeemLoginTicket(ticket)
       },
     }),
     // Google verifies email ownership, so a Google sign-in may attach to an

@@ -315,19 +315,6 @@ export const WalletCardAssign = z.object({
   moveExisting: z.boolean().default(true),
 })
 
-// ── Face ID / passkeys ───────────────────────────────────────────────────────
-
-/** The browser's WebAuthn answer (@simplewebauthn/browser), checked in depth by the server library. */
-const WebAuthnResponse = z.looseObject({
-  id: z.string().min(1).max(1024),
-  rawId: z.string().min(1).max(1024),
-  type: z.literal("public-key"),
-  response: z.looseObject({ clientDataJSON: z.string().min(1).max(8192) }),
-})
-
-export const PasskeyRegister = z.object({ response: WebAuthnResponse })
-export const PasskeyAssertion = z.object({ response: WebAuthnResponse })
-
 // ── Shared expenses ──────────────────────────────────────────────────────────
 
 export const SplitCreate = z.object({

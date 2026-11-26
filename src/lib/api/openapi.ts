@@ -101,20 +101,6 @@ const routes: Record<string, Partial<Record<"get" | "post" | "put" | "patch" | "
     get: { tag: "Perfil", summary: "Tarjetas que reportó el teléfono (Apple Pay, Android, avisos del banco) y a qué cuenta va cada una" },
     put: { tag: "Perfil", summary: "Asigna una tarjeta a una cuenta; con moveExisting también mueve los pagos ya registrados (con sus saldos)", body: S.WalletCardAssign },
   },
-  "/me/passkeys": {
-    get: { tag: "Seguridad", summary: "Dispositivos con Face ID / Touch ID / huella que pueden entrar a la cuenta" },
-    post: { tag: "Seguridad", summary: "Guarda la llave de acceso que el dispositivo acaba de crear (respuesta WebAuthn)", body: S.PasskeyRegister, status: 201 },
-  },
-  "/me/passkeys/options": { post: { tag: "Seguridad", summary: "Opciones WebAuthn para crear una llave de acceso en este dispositivo (5 minutos)" } },
-  "/me/passkeys/{id}": { delete: { tag: "Seguridad", summary: "Quita un dispositivo: ya no podrá entrar con Face ID" } },
-  "/me/passkeys/unlock": {
-    get: { tag: "Seguridad", summary: "Opciones WebAuthn para desbloquear la app con una llave de la cuenta" },
-    post: { tag: "Seguridad", summary: "Verifica el Face ID de la persona con sesión (bloqueo de la app)", body: S.PasskeyAssertion },
-  },
-  "/auth/passkey": {
-    get: { tag: "Seguridad", summary: "Opciones WebAuthn para entrar con cualquier llave de acceso de este sitio", public: true },
-    post: { tag: "Seguridad", summary: "Verifica el Face ID y devuelve un ticket de un solo uso (60 s) para signIn(\"passkey\")", body: S.PasskeyAssertion, public: true },
-  },
   "/me/weekly-summary": {
     get: { tag: "Perfil", summary: "Vista previa del resumen de los lunes (gasto de la semana pasada, cambio, categoría principal, presupuesto)" },
     post: { tag: "Perfil", summary: "Envía el resumen semanal ahora a tus dispositivos" },

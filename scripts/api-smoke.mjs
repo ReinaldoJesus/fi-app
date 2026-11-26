@@ -570,8 +570,8 @@ console.log("\ndetected subscriptions")
   await call("POST", "/api/v1/transactions/bulk-delete", { ids })
 }
 
-// ── Weekly summary, net worth history, passkey options ─────────────────────
-console.log("\nweekly summary · net worth · passkeys")
+// ── Weekly summary, net worth history ──────────────────────────────────────
+console.log("\nweekly summary · net worth")
 {
   const an = await call("GET", "/api/v1/reports/analytics?months=3")
   const hist = an.data?.netWorthHistory
@@ -582,14 +582,6 @@ console.log("\nweekly summary · net worth · passkeys")
   check("weekly toggle saved", (await call("PATCH", "/api/v1/me", { notifWeekly: false })).data?.notifWeekly === false)
   await call("PATCH", "/api/v1/me", { notifWeekly: true })
 
-  const opts = await call("POST", "/api/v1/me/passkeys/options")
-  check("passkey registration options (challenge, discoverable)", opts.status === 200 && typeof opts.data?.challenge === "string" && opts.data?.authenticatorSelection?.residentKey === "required", opts)
-  check("passkey list → 200", (await call("GET", "/api/v1/me/passkeys")).status === 200)
-  const login = await call("GET", "/api/v1/auth/passkey")
-  check("passkey login options (public)", login.status === 200 && typeof login.data?.challenge === "string", login)
-  const fake = await call("POST", "/api/v1/auth/passkey", { response: { id: "abc", rawId: "abc", type: "public-key", response: { clientDataJSON: "bm9wZQ" } } })
-  check("forged Face ID answer → rejected", fake.status === 400 || fake.status === 401, fake)
-  check("unlock without a passkey → 400", (await call("GET", "/api/v1/me/passkeys/unlock")).status === 400)
 }
 
 // ── Cleanup of what this run created (the test user itself stays) ──────────

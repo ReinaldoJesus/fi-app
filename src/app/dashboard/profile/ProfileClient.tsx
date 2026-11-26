@@ -12,7 +12,6 @@ import { logout } from "@/app/actions/auth"
 import PushSettings from "./PushSettings"
 import ShortcutsSettings from "./ShortcutsSettings"
 import WhatsAppSettings from "./WhatsAppSettings"
-import SecuritySettings from "./SecuritySettings"
 import { Group, Row, ToggleRow } from "./ui"
 import { COUNTRIES, countryOf } from "@/lib/countries"
 
@@ -198,10 +197,6 @@ export default function ProfileClient({
             </div>
           </Group>
         </form>
-      </StaggerItem>
-
-      <StaggerItem>
-        <SecuritySettings />
       </StaggerItem>
 
       {/* Notifications */}

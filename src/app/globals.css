@@ -88,9 +88,6 @@ form div:has(> label):has(input:focus, select:focus, textarea:focus) > label { c
 }
 .anim-mail-in { animation: mail-in 700ms var(--ease-out) both; }
 
-/* Face ID lock: nothing behind the lock screen shows, not even for a frame */
-html[data-applock] #dash-root { visibility: hidden; }
-
 /* Brand loader: the "C" fills with water and drains, waves roll sideways */
 @keyframes brand-level {
   0% { transform: translateY(23px); }

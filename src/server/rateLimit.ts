@@ -19,7 +19,6 @@ export const RULES = {
   clientErrorIp: { limit: 30, windowSec: 60 * 60 },
   shortcutToken: { limit: 60, windowSec: 60 * 60 },
   tokenCreate: { limit: 10, windowSec: 60 * 60 },
-  passkeyIp: { limit: 30, windowSec: 15 * 60 },
 } satisfies Record<string, RateRule>
 
 export async function clientIp(): Promise<string> {
