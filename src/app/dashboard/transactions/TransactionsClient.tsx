@@ -132,6 +132,7 @@ export default function TransactionsClient({
   // Sub-menu: everything, the money accounts (checking + debit card, savings, cash) or the credit cards.
   const [product, setProduct] = useState<Product>("all")
   const [prevProduct, setPrevProduct] = useState<Product>("all")
+  const accountColor = useMemo(() => new Map(accounts.map(a => [a.id, a.color ?? "#86868b"])), [accounts])
   const creditIds = useMemo(() => new Set(accounts.filter(isCredit).map(a => a.id)), [accounts])
   const inProduct = useCallback((t: Tx, p: Product) => {
     if (p === "all") return true
@@ -530,6 +531,7 @@ export default function TransactionsClient({
                         {t.description ?? t.category?.name ?? "Sin descripción"}
                       </p>
                       <p className="text-[11px] text-[#86868b] mt-0.5">
+                        <span className="inline-block w-1.5 h-1.5 rounded-full mr-1 align-middle" style={{ backgroundColor: accountColor.get(t.account.id) ?? "#86868b" }} />
                         {t.account.name}{t.category && <> · {t.category.name}</>}{t.installments && t.installments > 1 ? <> · {t.installments} cuotas</> : null}
                       </p>
                       {t.notes && <p className="text-[11px] text-[#86868b] mt-0.5 truncate italic">{t.notes}</p>}

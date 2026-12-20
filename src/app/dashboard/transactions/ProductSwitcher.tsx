@@ -24,6 +24,15 @@ const TABS: { key: Product; label: string; short: string; icon: string; tint: st
 
 const ORDER: Record<Product, number> = { all: 0, debit: 1, credit: 2 }
 
+/** A darker shade of the account's own color, so white text always reads on it. */
+const shade = (c: string, pct: number) => `color-mix(in srgb, ${c} ${pct}%, black)`
+
+/** The hero gradient: the chosen account's color, or a blend of the group's first two. */
+function heroBackground(colors: string[]) {
+  const a = colors[0], b = colors[1] ?? colors[0]
+  return `linear-gradient(135deg, ${shade(a, 88)}, ${shade(b, 58)})`
+}
+
 /**
  * Movimientos: switch between everything, the money accounts (checking account
  * and its debit card, savings, cash) and the credit cards, each with what
@@ -55,6 +64,16 @@ export default function ProductSwitcher({
   const nextDue = cards.filter(c => c.remaining > 0 && c.dueOn).sort((a, b) => (a.daysLeft ?? 99) - (b.daysLeft ?? 99))[0]
   const visibleCards = accountId ? cards.filter(c => c.accountId === accountId) : cards
 
+  // Colors the user picked for each account / card (fallback: the tab's tint).
+  const colorsOf = (accs: Account[], fallback: string) => {
+    const chosen = accountId ? accs.filter(a => a.id === accountId) : accs
+    const cs = chosen.map(a => a.color).filter((c): c is string => !!c && /^#[0-9a-f]{6}$/i.test(c))
+    return cs.length ? cs : [fallback]
+  }
+  const debitColors = colorsOf(debitAccs, "#34c759")
+  const creditColors = colorsOf(creditAccs, "#5e5ce6")
+  const tintOf = (k: Product) => k === "debit" ? debitColors[0] : k === "credit" ? creditColors[0] : "#1d1d1f"
+
   return (
     <div className="mb-5">
       {/* Tabs */}
@@ -66,7 +85,7 @@ export default function ProductSwitcher({
               className={`relative isolate flex-1 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 py-2 rounded-xl text-[12px] sm:text-[13px] font-semibold transition-colors ${active ? "text-white" : "text-[#6e6e73] dark:text-[#8e8e93]"}`}>
               {active && (
                 <motion.span layoutId="product-pill" className="absolute inset-0 -z-10 rounded-xl shadow-md"
-                  style={{ backgroundColor: t.key === "all" ? undefined : t.tint }}
+                  style={{ backgroundColor: t.key === "all" ? undefined : shade(tintOf(t.key), 85) }}
                   transition={{ type: "spring", stiffness: 420, damping: 34 }}>
                   {t.key === "all" && <span className="absolute inset-0 rounded-xl bg-[#1d1d1f] dark:bg-white/[0.16]" />}
                 </motion.span>
@@ -89,14 +108,16 @@ export default function ProductSwitcher({
             {product === "all" && (
               <div className="grid grid-cols-2 gap-3">
                 <button type="button" onClick={() => onProduct("debit")}
-                  className="text-left rounded-2xl p-4 bg-gradient-to-br from-[#34c759]/[0.14] to-[#34c759]/[0.04] border border-[#34c759]/20 active:scale-[0.98] transition-transform">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#248a3d] dark:text-[#30d158]">🏦 Cuenta y débito</p>
+                  style={{ background: `linear-gradient(135deg, ${debitColors[0]}24, ${debitColors[1] ?? debitColors[0]}0a)`, borderColor: `${debitColors[0]}33` }}
+                  className="text-left rounded-2xl p-4 border active:scale-[0.98] transition-transform">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: debitColors[0] }}>🏦 Cuenta y débito</p>
                   <PrivateAmount countUp value={clp(available)} className="block mt-1.5 text-[18px] font-semibold tabular-nums text-[#1d1d1f] dark:text-white" />
                   <p className="text-[11px] text-[#86868b] mt-0.5">Disponible · gastaste {clp(stats.debit.spent)} este mes</p>
                 </button>
                 <button type="button" onClick={() => onProduct("credit")} disabled={!creditAccs.length}
-                  className="text-left rounded-2xl p-4 bg-gradient-to-br from-[#5e5ce6]/[0.16] to-[#5e5ce6]/[0.04] border border-[#5e5ce6]/20 active:scale-[0.98] transition-transform disabled:opacity-60">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#5e5ce6]">💳 Tarjetas de crédito</p>
+                  style={{ background: `linear-gradient(135deg, ${creditColors[0]}29, ${creditColors[1] ?? creditColors[0]}0a)`, borderColor: `${creditColors[0]}33` }}
+                  className="text-left rounded-2xl p-4 border active:scale-[0.98] transition-transform disabled:opacity-60">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: creditColors[0] }}>💳 Tarjetas de crédito</p>
                   {creditAccs.length ? (
                     <>
                       <PrivateAmount countUp value={clp(used)} className="block mt-1.5 text-[18px] font-semibold tabular-nums text-[#1d1d1f] dark:text-white" />
@@ -108,7 +129,8 @@ export default function ProductSwitcher({
             )}
 
             {product === "debit" && (
-              <div className="relative isolate overflow-hidden rounded-2xl p-5 text-white bg-gradient-to-br from-[#1f9d55] to-[#0b6b3a] shadow-[0_12px_30px_rgba(36,138,61,0.25)]">
+              <div className="relative isolate overflow-hidden rounded-2xl p-5 text-white transition-[background] duration-500"
+                style={{ background: heroBackground(debitColors), boxShadow: `0 12px 30px ${debitColors[0]}40` }}>
                 <div className="pointer-events-none absolute -top-20 -right-16 w-56 h-56 bg-[radial-gradient(closest-side,rgba(255,255,255,0.22),transparent)]" />
                 <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-white/70">Disponible en tus cuentas</p>
                 <PrivateAmount countUp value={clp(accountId ? (debitAccs.find(a => a.id === accountId)?.balance ?? 0) : available)} className="block mt-1 text-[30px] font-semibold tracking-tight tabular-nums leading-tight" />
@@ -127,7 +149,8 @@ export default function ProductSwitcher({
             )}
 
             {product === "credit" && (
-              <div className="relative isolate overflow-hidden rounded-2xl p-5 text-white bg-gradient-to-br from-[#5e5ce6] to-[#2e2a8f] shadow-[0_12px_30px_rgba(94,92,230,0.3)]">
+              <div className="relative isolate overflow-hidden rounded-2xl p-5 text-white transition-[background] duration-500"
+                style={{ background: heroBackground(creditColors), boxShadow: `0 12px 30px ${creditColors[0]}4d` }}>
                 <div className="pointer-events-none absolute -top-20 -right-16 w-56 h-56 bg-[radial-gradient(closest-side,rgba(255,255,255,0.22),transparent)]" />
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -165,7 +188,8 @@ export default function ProductSwitcher({
                   <div className="mt-3 flex flex-wrap gap-2">
                     {visibleCards.map(c => (
                       <Link key={c.accountId} href={`/dashboard/accounts/${c.accountId}`}
-                        className="text-[12px] font-semibold px-3 py-1.5 rounded-full bg-white text-[#5e5ce6] active:scale-95 transition-transform">
+                        style={{ color: shade(creditAccs.find(a => a.id === c.accountId)?.color ?? creditColors[0], 80) }}
+                        className="text-[12px] font-semibold px-3 py-1.5 rounded-full bg-white active:scale-95 transition-transform">
                         {c.configured ? `Estado de cuenta ${visibleCards.length > 1 ? c.name : ""}`.trim() : `Configurar ${c.name}`} →
                       </Link>
                     ))}
@@ -190,7 +214,7 @@ export default function ProductSwitcher({
                     initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 * i }}
                     whileTap={{ scale: 0.95 }}
                     className={`relative isolate flex-shrink-0 flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-semibold border transition-colors ${active ? "text-white border-transparent" : "text-[#1d1d1f] dark:text-white border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#1c1c1e]"}`}>
-                    {active && <motion.span layoutId="account-chip" className="absolute inset-0 -z-10 rounded-full" style={{ backgroundColor: product === "credit" ? "#5e5ce6" : "#248a3d" }} />}
+                    {active && <motion.span layoutId="account-chip" className="absolute inset-0 -z-10 rounded-full transition-[background-color] duration-300" style={{ backgroundColor: shade(a.color ?? tintOf(product), 85) }} />}
                     {a.color && <span className="w-2 h-2 rounded-full" style={{ backgroundColor: active ? "#fff" : a.color }} />}
                     {a.name}
                   </motion.button>
