@@ -146,7 +146,9 @@ export default function TransactionsClient({
     setFilterAccount("")
   }
   const [filterCategory, setFilterCategory] = useState("")
-  const [filterMonth, setFilterMonth] = useState("")
+  // Opens on the current month ("YYYY-MM", same values as the month selector); "" = every month.
+  const [currentMonth] = useState(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}` })
+  const [filterMonth, setFilterMonth] = useState(currentMonth)
   const [search, setSearch] = useState("")
 
   const [editState, editAction, editPending] = useActionState(async (_: unknown, fd: FormData) => {
@@ -311,14 +313,15 @@ export default function TransactionsClient({
     const stat = (p: Product) => {
       const txs = initialTransactions.filter(t => inProduct(t, p))
       const m = txs.filter(month)
+      const inSelected = filterMonth ? txs.filter(t => { const d = new Date(t.date); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}` === filterMonth }) : txs
       return {
-        count: txs.length,
+        count: inSelected.length,
         spent: m.filter(t => t.type === "EXPENSE").reduce((s, t) => s + t.amount, 0),
         income: m.filter(t => t.type === "INCOME").reduce((s, t) => s + t.amount, 0),
       }
     }
     return { all: stat("all"), debit: stat("debit"), credit: stat("credit") }
-  }, [initialTransactions, inProduct])
+  }, [initialTransactions, inProduct, filterMonth])
 
   const totalIncome = filtered.filter(t => t.type === "INCOME").reduce((s, t) => s + t.amount, 0)
   const totalExpense = filtered.filter(t => t.type === "EXPENSE").reduce((s, t) => s + t.amount, 0)
@@ -331,7 +334,7 @@ export default function TransactionsClient({
   const autoSource = (t: Tx) => ["Apple Pay", "Android", "Correo del banco", "SMS del banco", "WhatsApp"].find(s => t.notes?.startsWith(s)) ?? null
   const freshAuto = initialTransactions.filter(t => autoSource(t) && t.createdAt && now - new Date(t.createdAt).getTime() < 48 * 3600_000).slice(0, 3)
   const editCategories = categories.filter(c => c.type === (editing?.type ?? "EXPENSE"))
-  const hasFilters = search || filterType !== "ALL" || filterAccount || filterCategory || filterMonth || product !== "all"
+  const hasFilters = search || filterType !== "ALL" || filterAccount || filterCategory || filterMonth !== currentMonth || product !== "all"
 
   return (
     <>
@@ -425,7 +428,7 @@ export default function TransactionsClient({
         </div>
         <div className="flex items-center justify-between gap-3">
           {hasFilters ? (
-            <button onClick={() => { setSearch(""); setFilterType("ALL"); setFilterAccount(""); setFilterCategory(""); setFilterMonth(""); changeProduct("all") }}
+            <button onClick={() => { setSearch(""); setFilterType("ALL"); setFilterAccount(""); setFilterCategory(""); setFilterMonth(currentMonth); changeProduct("all") }}
               className="text-[12px] text-[#007aff] font-medium">
               Limpiar filtros · {filtered.length} resultado{filtered.length !== 1 ? "s" : ""}
             </button>
