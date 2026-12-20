@@ -21,6 +21,18 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-21-movimientos",
+    date: "2026-12-21",
+    title: "Movimientos más claros",
+    items: [
+      { icon: "🗂️", text: "Movimientos separados: Todo, Cuenta y débito o Tarjeta de crédito, con lo importante de cada una." },
+      { icon: "🎨", text: "Cada cuenta y tarjeta se ve con el color que le elegiste." },
+      { icon: "📅", text: "Movimientos abre en el mes en curso; cambia el mes cuando quieras ver otro." },
+      { icon: "💳", text: "Tarjetas de crédito con estado de cuenta, cuotas y cuánto pagar y cuándo." },
+      { icon: "🐞", text: "Nuevo: \"Reportar un problema\" en Perfil → Ayuda." },
+    ],
+  },
+  {
     id: "2026-12-20-tarjetas",
     date: "2026-12-20",
     title: "Tus tarjetas de crédito, claras",

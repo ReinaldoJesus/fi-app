@@ -1,5 +1,5 @@
 "use client"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { AnimatePresence, motion, type Variants } from "motion/react"
 import { api } from "@/lib/api/client"
 import { LATEST_RELEASE, type Release } from "@/lib/releases"
@@ -31,6 +31,16 @@ export default function WhatsNew({ releases, fixedForYou }: { releases: Release[
     releases.length ? { releases, fixed: fixedForYou.length > 0, manual: false } : null,
   )
 
+  // The app refreshes its data when you come back to it (no full reload), so new
+  // releases can arrive as new props after the first render: show them then too.
+  const dismissed = useRef(new Set<string>())
+  const pendingKey = releases.map(r => r.id).join(",")
+  useEffect(() => {
+    if (!releases.length || dismissed.current.has(releases[0].id)) return
+    setShown(s => (s && !s.manual ? s : { releases, fixed: fixedForYou.length > 0, manual: false }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by the release ids
+  }, [pendingKey])
+
   useEffect(() => {
     const onOpen = () => { if (LATEST_RELEASE) setShown({ releases: [LATEST_RELEASE], fixed: false, manual: true }) }
     window.addEventListener(OPEN_EVENT, onOpen)
@@ -39,7 +49,10 @@ export default function WhatsNew({ releases, fixedForYou }: { releases: Release[
 
   function dismiss() {
     const newest = shown?.releases[0]
-    if (newest && !shown.manual) void api.me.releases.markSeen(newest.id)
+    if (newest && !shown.manual) {
+      dismissed.current.add(newest.id)
+      void api.me.releases.markSeen(newest.id)
+    }
     setShown(null)
   }
 

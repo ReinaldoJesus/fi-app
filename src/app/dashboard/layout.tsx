@@ -13,6 +13,7 @@ import WhatsAppFab from "@/components/WhatsAppFab"
 import { MotionRoot } from "@/components/motion"
 import WhatsNew from "@/components/WhatsNew"
 import { getPendingReleases } from "@/server/services/releases"
+import { reportError } from "@/server/services/monitoring"
 
 export type { AppNotification } from "@/server/services/reports"
 
@@ -24,7 +25,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const [shell, whatsapp, releases] = await Promise.all([
     getNotifications(userId),
     getWhatsAppStatus(userId),
-    getPendingReleases(userId).catch(() => ({ releases: [], fixedForYou: [] })),
+    // Novedades must never break the app, but a failure gets logged instead of hiding them silently.
+    getPendingReleases(userId).catch(async (err: Error) => {
+      await reportError({ source: "server", message: `Novedades: ${err.message}`, stack: err.stack, path: "/dashboard", userId })
+      return { releases: [], fixedForYou: [] }
+    }),
   ])
   const dbTheme = shell.theme
   const urgentSubsCount = shell.urgentSubscriptionsCount
