@@ -251,12 +251,13 @@ export async function getTransactionsOverview(userId: string) {
         id: true, amount: true, type: true, description: true, notes: true, date: true, createdAt: true, installments: true,
         category: { select: { id: true, name: true, color: true, icon: true } },
         account: { select: { id: true, name: true } },
+        toAccount: { select: { id: true, name: true } },
         receipt: { select: { id: true } },
       },
     }),
     prisma.finAccount.findMany({
       where: { userId },
-      select: { id: true, name: true, type: true, balance: true },
+      select: { id: true, name: true, type: true, balance: true, creditLimit: true, color: true, bank: true },
       orderBy: { name: "asc" },
     }),
     prisma.category.findMany({
@@ -282,7 +283,7 @@ export async function getTransactionsOverview(userId: string) {
 
   return {
     transactions: transactions.map(({ receipt, ...t }) => ({ ...t, amount: num(t.amount), date: t.date.toISOString(), createdAt: t.createdAt.toISOString(), hasReceipt: !!receipt })),
-    accounts: accounts.map(a => ({ ...a, balance: num(a.balance) })),
+    accounts: accounts.map(a => ({ ...a, balance: num(a.balance), creditLimit: a.creditLimit == null ? null : num(a.creditLimit) })),
     categories,
     budgetStatus,
   }

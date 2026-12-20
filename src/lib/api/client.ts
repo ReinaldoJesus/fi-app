@@ -74,6 +74,9 @@ const qs = (params: Record<string, string | number | undefined>) => {
 type WithId = { id: string }
 
 export type { CardStatement } from "@/server/services/creditCards"
+import type { ProblemReportDTO as ProblemReport, AdminProblemReportDTO as AdminProblemReport, ProblemReportStatus } from "@/server/services/problemReports"
+import type { PendingReleases } from "@/server/services/releases"
+export type { ProblemReport, AdminProblemReport, ProblemReportStatus, PendingReleases }
 export type WalletCard = { card: string; accountId: string | null; payments: number; current: [string, number][] }
 export type WhatsAppStatus = { enabled: boolean; botNumber: string | null; linked: boolean; phone: string | null }
 export type Split = {
@@ -133,6 +136,24 @@ export const api = {
       /** 6-digit code (10 min) and the wa.me link that sends it to the bot. */
       link: () => post<{ code: string; expiresAt: string; url: string }>("/me/whatsapp", {}),
       unlink: () => request<{ unlinked: true }>("DELETE", "/me/whatsapp"),
+    },
+    releases: {
+      /** "Novedades" not dismissed yet. */
+      pending: () => get<PendingReleases>("/me/releases"),
+      /** Dismisses up to this release on every device. */
+      markSeen: (id: string) => post<{ lastSeenRelease: string }>("/me/releases/seen", { id } satisfies In<typeof S.ReleaseSeen>),
+    },
+  },
+  problemReports: {
+    list: () => get<ProblemReport[]>("/problem-reports"),
+    create: (body: In<typeof S.ProblemReportCreate>) => post<ProblemReport>("/problem-reports", body),
+  },
+  admin: {
+    problemReports: {
+      list: (status?: ProblemReportStatus) =>
+        get<AdminProblemReport[]>(`/admin/problem-reports${qs({ status })}`),
+      update: (id: string, body: In<typeof S.ProblemReportUpdate>) =>
+        patch<ProblemReport>(`/admin/problem-reports/${id}`, body),
     },
   },
   auth: {

@@ -5,6 +5,7 @@ import { useTheme } from "next-themes"
 import { useEffect, useRef, useState } from "react"
 import { useMounted } from "@/lib/useMounted"
 import { logout } from "@/app/actions/auth"
+import ReportProblemButton from "@/components/ReportProblemButton"
 import SubmitOverlay from "@/components/SubmitOverlay"
 import ProviderBadge from "@/components/ProviderBadge"
 import { api } from "@/lib/api/client"
@@ -218,6 +219,10 @@ function MobileMenu({ open, onClose, urgentSubsCount }: { open: boolean; onClose
               </button>
             ))}
           </div>
+          <ReportProblemButton className="w-full flex items-center justify-center gap-2 py-2 text-[12px] font-medium text-white/55">
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M8 10h8M8 14h5M21 12a8.5 8.5 0 01-12.4 7.6L3 21l1.4-5.1A8.5 8.5 0 1121 12z" /></svg>
+            Reportar un problema
+          </ReportProblemButton>
           <form action={logout}>
             <SubmitOverlay label="Cerrando sesión…" />
             <button className="w-full py-2.5 rounded-xl bg-white/[0.06] text-[13px] font-semibold text-white/80">Cerrar sesión</button>

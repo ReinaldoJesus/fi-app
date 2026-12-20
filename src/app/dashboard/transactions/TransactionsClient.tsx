@@ -1,9 +1,10 @@
 "use client"
-import { useRef, useState, useTransition, useMemo, useActionState } from "react"
+import { useCallback, useRef, useState, useTransition, useMemo, useActionState } from "react"
 import { useRouter } from "next/navigation"
 import { api, type StatementPreview } from "@/lib/api/client"
 import { BrandLoader } from "@/components/BrandLoader"
 import ReceiptField from "./ReceiptField"
+import ProductSwitcher, { isCredit, type Product } from "./ProductSwitcher"
 import NewTransactionButton from "../components/NewTransactionButton"
 import NewTransferButton from "../components/NewTransferButton"
 import ConfirmDialog from "@/components/ConfirmDialog"
@@ -15,10 +16,12 @@ type Tx = {
   createdAt?: string
   category: { id: string; name: string; color: string; icon: string | null } | null
   account: { id: string; name: string }
+  toAccount?: { id: string; name: string } | null
   hasReceipt?: boolean
   installments?: number | null
 }
-type Account = { id: string; name: string; type: string; balance: number }
+type Account = { id: string; name: string; type: string; balance: number; creditLimit?: number | null; color?: string }
+type CardDue = { accountId: string; name: string; dueOn: string | null; daysLeft: number | null; remaining: number; current: number; overdue: boolean; configured: boolean }
 type Category = { id: string; name: string; type: string; icon: string | null }
 type Recurring = {
   id: string; type: string; amount: number; description: string | null; dayOfMonth: number; active: boolean
@@ -82,7 +85,7 @@ const inputCls = "w-full px-3.5 py-2.5 rounded-xl bg-[#f5f5f7] dark:bg-[#2c2c2e]
 const labelCls = "block text-[11px] font-semibold text-[#86868b] uppercase tracking-wide mb-1.5"
 
 export default function TransactionsClient({
-  initialTransactions, accounts, categories, defaultAccountId, budgetStatus, initialRecurring,
+  initialTransactions, accounts, categories, defaultAccountId, budgetStatus, initialRecurring, cards = [],
 }: {
   initialTransactions: Tx[]
   accounts: Account[]
@@ -90,6 +93,7 @@ export default function TransactionsClient({
   defaultAccountId?: string | null
   budgetStatus?: Record<string, { budget: number; spent: number }>
   initialRecurring?: Recurring[]
+  cards?: CardDue[]
 }) {
   const router = useRouter()
   const editRef = useRef<HTMLDialogElement>(null)
@@ -125,6 +129,22 @@ export default function TransactionsClient({
   // Filters
   const [filterType, setFilterType] = useState<"ALL" | "INCOME" | "EXPENSE">("ALL")
   const [filterAccount, setFilterAccount] = useState("")
+  // Sub-menu: everything, the money accounts (checking + debit card, savings, cash) or the credit cards.
+  const [product, setProduct] = useState<Product>("all")
+  const [prevProduct, setPrevProduct] = useState<Product>("all")
+  const creditIds = useMemo(() => new Set(accounts.filter(isCredit).map(a => a.id)), [accounts])
+  const inProduct = useCallback((t: Tx, p: Product) => {
+    if (p === "all") return true
+    const credit = creditIds.has(t.account.id) || (!!t.toAccount && creditIds.has(t.toAccount.id))
+    // A card payment (transfer from the account to the card) shows in both.
+    return p === "credit" ? credit : !creditIds.has(t.account.id)
+  }, [creditIds])
+  function changeProduct(p: Product) {
+    if (p === product) return
+    setPrevProduct(product)
+    setProduct(p)
+    setFilterAccount("")
+  }
   const [filterCategory, setFilterCategory] = useState("")
   const [filterMonth, setFilterMonth] = useState("")
   const [search, setSearch] = useState("")
@@ -268,7 +288,8 @@ export default function TransactionsClient({
   const filtered = useMemo(() => {
     return initialTransactions.filter(t => {
       if (filterType !== "ALL" && t.type !== filterType) return false
-      if (filterAccount && t.account.id !== filterAccount) return false
+      if (!inProduct(t, product)) return false
+      if (filterAccount && t.account.id !== filterAccount && t.toAccount?.id !== filterAccount) return false
       if (filterCategory && t.category?.id !== filterCategory) return false
       if (filterMonth) {
         const d = new Date(t.date)
@@ -281,7 +302,23 @@ export default function TransactionsClient({
       }
       return true
     })
-  }, [initialTransactions, filterType, filterAccount, filterCategory, filterMonth, search])
+  }, [initialTransactions, filterType, filterAccount, filterCategory, filterMonth, search, product, inProduct])
+
+  // This month, per tab: what the switcher shows on each card.
+  const productStats = useMemo(() => {
+    const now = new Date()
+    const month = (t: Tx) => { const d = new Date(t.date); return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() }
+    const stat = (p: Product) => {
+      const txs = initialTransactions.filter(t => inProduct(t, p))
+      const m = txs.filter(month)
+      return {
+        count: txs.length,
+        spent: m.filter(t => t.type === "EXPENSE").reduce((s, t) => s + t.amount, 0),
+        income: m.filter(t => t.type === "INCOME").reduce((s, t) => s + t.amount, 0),
+      }
+    }
+    return { all: stat("all"), debit: stat("debit"), credit: stat("credit") }
+  }, [initialTransactions, inProduct])
 
   const totalIncome = filtered.filter(t => t.type === "INCOME").reduce((s, t) => s + t.amount, 0)
   const totalExpense = filtered.filter(t => t.type === "EXPENSE").reduce((s, t) => s + t.amount, 0)
@@ -294,7 +331,7 @@ export default function TransactionsClient({
   const autoSource = (t: Tx) => ["Apple Pay", "Android", "Correo del banco", "SMS del banco", "WhatsApp"].find(s => t.notes?.startsWith(s)) ?? null
   const freshAuto = initialTransactions.filter(t => autoSource(t) && t.createdAt && now - new Date(t.createdAt).getTime() < 48 * 3600_000).slice(0, 3)
   const editCategories = categories.filter(c => c.type === (editing?.type ?? "EXPENSE"))
-  const hasFilters = search || filterType !== "ALL" || filterAccount || filterCategory || filterMonth
+  const hasFilters = search || filterType !== "ALL" || filterAccount || filterCategory || filterMonth || product !== "all"
 
   return (
     <>
@@ -332,6 +369,11 @@ export default function TransactionsClient({
           <NewTransactionButton accounts={accounts} categories={categories} defaultAccountId={defaultAccountId} budgetStatus={budgetStatus} />
         </div>
       </div>
+
+      {accounts.length > 0 && (
+        <ProductSwitcher product={product} onProduct={changeProduct} prev={prevProduct} accounts={accounts}
+          accountId={filterAccount} onAccount={setFilterAccount} cards={cards} stats={productStats} />
+      )}
 
       {/* Summary */}
       <Stagger className="grid grid-cols-2 gap-3 mb-5">
@@ -374,7 +416,7 @@ export default function TransactionsClient({
           </select>
           <select value={filterAccount} onChange={e => setFilterAccount(e.target.value)} className={inputCls}>
             <option value="">Todas las cuentas</option>
-            {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+            {accounts.filter(a => product === "all" || (product === "credit") === isCredit(a)).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
           <select value={filterCategory} onChange={e => setFilterCategory(e.target.value)} className={inputCls}>
             <option value="">Todas las categorías</option>
@@ -383,7 +425,7 @@ export default function TransactionsClient({
         </div>
         <div className="flex items-center justify-between gap-3">
           {hasFilters ? (
-            <button onClick={() => { setSearch(""); setFilterType("ALL"); setFilterAccount(""); setFilterCategory(""); setFilterMonth("") }}
+            <button onClick={() => { setSearch(""); setFilterType("ALL"); setFilterAccount(""); setFilterCategory(""); setFilterMonth(""); changeProduct("all") }}
               className="text-[12px] text-[#007aff] font-medium">
               Limpiar filtros · {filtered.length} resultado{filtered.length !== 1 ? "s" : ""}
             </button>
@@ -436,7 +478,8 @@ export default function TransactionsClient({
           <p className="text-[#86868b] text-sm">Sin transacciones</p>
         </motion.div>
       ) : (
-        <div className="space-y-5">
+        <motion.div key={`${product}-${filterAccount}`} className="space-y-5"
+          initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}>
           {grouped.map(([dateLabel, txs], gi) => (
             // Days cascade in; rows that are deleted or filtered out fold away.
             <motion.div key={dateLabel} layout="position" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
@@ -521,7 +564,7 @@ export default function TransactionsClient({
               </div>
             </motion.div>
           ))}
-        </div>
+        </motion.div>
       )}
 
       <p className="text-center text-[11px] text-[#86868b] mt-5">

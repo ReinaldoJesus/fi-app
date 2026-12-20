@@ -397,3 +397,27 @@ export const PushSubscriptionInput = z.object({
 })
 
 export const PushUnsubscribe = z.object({ endpoint: z.string().min(1).max(1000) })
+
+// ── Problem reports and release notes ────────────────────────────────────────
+export const ProblemReportKind = z.enum(["bug", "idea", "other"], "Elige qué quieres contarnos")
+export const ProblemReportStatus = z.enum(["new", "seen", "planned", "done", "wontfix"], "Estado inválido")
+
+export const ProblemReportCreate = z.object({
+  kind: ProblemReportKind,
+  message: z
+    .string({ error: "Cuéntanos qué pasó" })
+    .trim()
+    .min(5, "Cuéntanos un poco más (mínimo 5 caracteres)")
+    .max(2000, "Máximo 2000 caracteres"),
+  path: z.string().trim().max(500).optional(),
+})
+
+/** Admin: triage a report. */
+export const ProblemReportUpdate = z.object({
+  status: ProblemReportStatus.optional(),
+  adminNote: optionalText(2000),
+})
+
+export const ProblemReportQuery = z.object({ status: ProblemReportStatus.optional() })
+
+export const ReleaseSeen = z.object({ id: z.string().trim().min(1, "Falta la versión").max(100) })

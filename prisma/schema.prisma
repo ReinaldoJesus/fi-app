@@ -32,6 +32,8 @@ model User {
   /// SHA-256 of the 6-digit code sent from WhatsApp to link it; short-lived.
   whatsappCodeHash   String?  @unique
   whatsappCodeExpiresAt DateTime?
+  /// Id of the newest in-app release note ("Novedades") this person dismissed.
+  lastSeenRelease    String?
   createdAt          DateTime @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -51,6 +53,7 @@ model User {
   cardAliases            CardAlias[]
   passkeys               Passkey[]
   sharedSplits           SharedSplit[]
+  problemReports         ProblemReport[]
 }
 
 model Account {
@@ -448,4 +451,28 @@ model SharedSplit {
   @@index([userId, settledAt])
   @@index([transactionId])
   @@map("shared_splits")
+}
+
+// ─── Reportes de problemas ───────────────────────────────────────────────────
+
+/// "Reportar un problema" from inside the app; reviewed by an admin (ADMIN_EMAILS).
+model ProblemReport {
+  id        String   @id @default(cuid())
+  userId    String
+  /// bug | idea | other
+  kind      String
+  message   String   @db.Text
+  path      String?
+  userAgent String?
+  /// new | seen | planned | done | wontfix
+  status    String   @default("new")
+  adminNote String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@map("problem_reports")
 }

@@ -2,7 +2,9 @@
 import { useActionState, useRef, useState, useTransition } from "react"
 import Link from "next/link"
 import { AnimatePresence, motion } from "motion/react"
-import { api } from "@/lib/api/client"
+import { api, type ProblemReport } from "@/lib/api/client"
+import ReportProblemButton from "@/components/ReportProblemButton"
+import { openWhatsNew } from "@/components/WhatsNew"
 import { useSession } from "next-auth/react"
 import ProviderBadge, { PROVIDER_LABEL } from "@/components/ProviderBadge"
 import { LoadingScreen } from "@/components/BrandLoader"
@@ -36,11 +38,16 @@ export default function ProfileClient({
   initialSettings,
   accounts,
   hasPassword,
+  reports,
+  isAdmin,
 }: {
   initialSettings: Settings
   accounts: Account[]
   /** From the server: whether the account can sign in with email + password. */
   hasPassword: boolean
+  /** The person's own problem reports, newest first. */
+  reports: ProblemReport[]
+  isAdmin: boolean
 }) {
   const { data: session, update } = useSession()
   const [showPassword, setShowPassword] = useState(false)
@@ -252,6 +259,10 @@ export default function ProfileClient({
       </StaggerItem>
 
       <StaggerItem>
+        <Help initialReports={reports} isAdmin={isAdmin} />
+      </StaggerItem>
+
+      <StaggerItem>
         <YourData hasPassword={hasPassword} />
       </StaggerItem>
 
@@ -296,6 +307,70 @@ function WeeklyPreview() {
             className={`overflow-hidden mt-2 text-[12px] leading-snug ${state.ok ? "text-[#1d1d1f] dark:text-white" : "text-[#ff3b30]"}`}>{state.text}</motion.p>
         )}
       </AnimatePresence>
+    </div>
+  )
+}
+
+const chevron = (
+  <svg className="w-4 h-4 text-[#c7c7cc]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+)
+
+const STATUS: Record<ProblemReport["status"], { label: string; cls: string }> = {
+  new: { label: "Nuevo", cls: "bg-[#007aff]/10 text-[#007aff]" },
+  seen: { label: "Visto", cls: "bg-[#5e5ce6]/12 text-[#5e5ce6]" },
+  planned: { label: "Planeado", cls: "bg-[#ff9500]/12 text-[#c76a00] dark:text-[#ff9f0a]" },
+  done: { label: "Listo", cls: "bg-[#34c759]/12 text-[#248a3d] dark:text-[#30d158]" },
+  wontfix: { label: "No se hará", cls: "bg-[#8e8e93]/15 text-[#6e6e73] dark:text-[#aeaeb2]" },
+}
+const KIND_EMOJI: Record<ProblemReport["kind"], string> = { bug: "🐞", idea: "💡", other: "💬" }
+const shortDate = (iso: string) => new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short" }).format(new Date(iso))
+
+/** "Ayuda": report a problem, see what's new, and follow your reports. */
+function Help({ initialReports, isAdmin }: { initialReports: ProblemReport[]; isAdmin: boolean }) {
+  const [reports, setReports] = useState(initialReports)
+  const rowCls = "block w-full text-left hover:bg-black/[0.02] dark:hover:bg-white/[0.03] active:bg-black/[0.04] transition-colors"
+  return (
+    <div className="space-y-7">
+      <Group title="Ayuda" footer="Cuando arreglemos algo que reportaste, te lo contamos en Novedades.">
+        <ReportProblemButton className={rowCls} onSent={r => setReports(list => [r, ...list])}>
+          <Row icon="chat" color="#ff9500" label="Reportar un problema" description="Algo falló, una idea o cualquier cosa.">{chevron}</Row>
+        </ReportProblemButton>
+        <button type="button" onClick={openWhatsNew} className={rowCls}>
+          <Row icon="sparkles" color="#007aff" label="Ver novedades" description="Lo último que agregamos a Clarifi.">{chevron}</Row>
+        </button>
+        {isAdmin && (
+          <Link href="/dashboard/admin/reports" className={rowCls}>
+            <Row icon="shield" color="#1d1d1f" label="Reportes (admin)" description="Revisa y responde los reportes de todos.">{chevron}</Row>
+          </Link>
+        )}
+      </Group>
+
+      {reports.length > 0 && (
+        <Group title="Mis reportes">
+          <AnimatePresence initial={false}>
+            {reports.map(r => (
+              <motion.div key={r.id} layout initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }}
+                className="overflow-hidden">
+                <div className="px-4 py-3.5 flex gap-3">
+                  <span className="flex-shrink-0 w-[30px] h-[30px] rounded-[8px] bg-[#f5f5f7] dark:bg-white/[0.07] flex items-center justify-center text-[15px]" aria-hidden>{KIND_EMOJI[r.kind]}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</span>
+                      <span className="text-[11px] text-[#86868b] flex-shrink-0">{shortDate(r.createdAt)}</span>
+                    </div>
+                    <p className="mt-1.5 text-[13px] text-[#1d1d1f] dark:text-white leading-snug line-clamp-3 break-words">{r.message}</p>
+                    {r.adminNote && (
+                      <p className="mt-2 text-[12px] leading-snug text-[#3a3a3c] dark:text-white/75 bg-[#f5f5f7] dark:bg-white/[0.06] rounded-xl px-3 py-2">
+                        <span className="font-semibold">Equipo Clarifi: </span>{r.adminNote}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </Group>
+      )}
     </div>
   )
 }

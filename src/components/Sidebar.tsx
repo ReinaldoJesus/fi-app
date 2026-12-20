@@ -10,6 +10,7 @@ import SubmitOverlay from "@/components/SubmitOverlay"
 import ProviderBadge from "@/components/ProviderBadge"
 import { api } from "@/lib/api/client"
 import BrandMark from "@/components/BrandMark"
+import ReportProblemButton from "@/components/ReportProblemButton"
 import { NAV, NAV_SECTIONS, isNavActive, SunIcon, MoonIcon, AutoIcon } from "@/components/nav"
 
 type Props = {
@@ -114,6 +115,10 @@ export default function Sidebar({ userName, userEmail, userImage, provider, urge
 
         {/* Footer */}
         <div className="px-4 pt-3 pb-4 border-t border-white/[0.06] space-y-3">
+          <ReportProblemButton className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[12px] font-medium text-white/50 hover:text-white hover:bg-white/[0.05] transition-colors">
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M8 10h8M8 14h5M21 12a8.5 8.5 0 01-12.4 7.6L3 21l1.4-5.1A8.5 8.5 0 1121 12z" /></svg>
+            Reportar un problema
+          </ReportProblemButton>
           {mounted && (
             <div className="grid grid-cols-3 gap-1 p-1 bg-white/[0.06] rounded-xl">
               {themes.map(({ value, label, Icon }) => (

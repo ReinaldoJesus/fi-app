@@ -11,6 +11,8 @@ import { getNotifications } from "@/server/services/reports"
 import { getWhatsAppStatus } from "@/server/services/whatsapp"
 import WhatsAppFab from "@/components/WhatsAppFab"
 import { MotionRoot } from "@/components/motion"
+import WhatsNew from "@/components/WhatsNew"
+import { getPendingReleases } from "@/server/services/releases"
 
 export type { AppNotification } from "@/server/services/reports"
 
@@ -19,7 +21,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (!session?.user) redirect("/login")
 
   const userId = session.user.id!
-  const [shell, whatsapp] = await Promise.all([getNotifications(userId), getWhatsAppStatus(userId)])
+  const [shell, whatsapp, releases] = await Promise.all([
+    getNotifications(userId),
+    getWhatsAppStatus(userId),
+    getPendingReleases(userId).catch(() => ({ releases: [], fixedForYou: [] })),
+  ])
   const dbTheme = shell.theme
   const urgentSubsCount = shell.urgentSubscriptionsCount
   const notifications = shell.notifications
@@ -54,6 +60,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           {children}
         </div>
         {whatsapp.enabled && whatsapp.botNumber && <WhatsAppFab botNumber={whatsapp.botNumber} linked={whatsapp.linked} />}
+        <WhatsNew releases={releases.releases} fixedForYou={releases.fixedForYou} />
       </div>
     </MotionRoot>
     </BalanceVisibilityProvider>

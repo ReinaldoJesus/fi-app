@@ -610,6 +610,48 @@ console.log("\ncredit card statement · installments")
   await call("DELETE", `/api/v1/accounts/${card.id}`)
 }
 
+// ── Problem reports and release notes ──────────────────────────────────────
+console.log("\nproblem reports · novedades")
+{
+  // Marked as a test so it's stored without emailing ALERT_EMAIL.
+  const res = await fetch(`${BASE}/api/v1/problem-reports`, {
+    method: "POST",
+    headers: { cookie: cookieHeader(), "content-type": "application/json", "x-clarifi-test": "1" },
+    body: JSON.stringify({ kind: "bug", message: "QA: el botón no responde", path: "/dashboard/profile" }),
+  })
+  const created = { status: res.status, ...(await res.json().catch(() => null)) }
+  check("create problem report → 201 (status new)", created.status === 201 && created.data?.status === "new" && created.data?.kind === "bug", created)
+  const mine = await call("GET", "/api/v1/problem-reports")
+  check("own reports list includes it", mine.status === 200 && mine.data?.some(r => r.id === created.data?.id), mine)
+  const short = await call("POST", "/api/v1/problem-reports", { kind: "idea", message: "hey" })
+  check("too-short message → 422 with fields", short.status === 422 && short.error?.fields?.message, short)
+  const badKind = await call("POST", "/api/v1/problem-reports", { kind: "rant", message: "QA mensaje válido" })
+  check("unknown kind → 422", badKind.status === 422, badKind)
+
+  const admins = (fs.readFileSync(".env.local", "utf8").match(/^ADMIN_EMAILS=["']?([^"'\r\n]*)/m)?.[1] ?? "")
+    .split(",").map(e => e.trim().toLowerCase()).filter(Boolean)
+  const adminList = await call("GET", "/api/v1/admin/problem-reports")
+  const adminPatch = await call("PATCH", `/api/v1/admin/problem-reports/${created.data?.id}`, { status: "seen" })
+  if (admins.includes(EMAIL.toLowerCase())) {
+    check("admin lists every report", adminList.status === 200 && adminList.data?.some(r => r.id === created.data?.id), adminList.status)
+    check("admin updates a report", adminPatch.status === 200 && adminPatch.data?.status === "seen", adminPatch)
+  } else {
+    check("non-admin → 404 on admin list", adminList.status === 404, adminList)
+    check("non-admin → 404 on admin update", adminPatch.status === 404, adminPatch)
+  }
+
+  const pending = await call("GET", "/api/v1/me/releases")
+  check("pending releases → 200", pending.status === 200 && Array.isArray(pending.data?.releases) && Array.isArray(pending.data?.fixedForYou), pending)
+  const latest = pending.data?.releases?.[0]?.id
+  if (latest) {
+    const seen = await call("POST", "/api/v1/me/releases/seen", { id: latest })
+    check("mark release seen", seen.status === 200 && seen.data?.lastSeenRelease === latest, seen)
+    const again = await call("GET", "/api/v1/me/releases")
+    check("seen release is not shown again", again.data?.releases?.length === 0, again.data)
+  }
+  check("unknown release id → 400", (await call("POST", "/api/v1/me/releases/seen", { id: "no-existe" })).status === 400)
+}
+
 // ── Cleanup of what this run created (the test user itself stays) ──────────
 for (const id of [A.id, B.id, C.data.id]) await call("DELETE", `/api/v1/accounts/${id}`)
 await call("DELETE", `/api/v1/savings-goals/${goal.data.id}`)

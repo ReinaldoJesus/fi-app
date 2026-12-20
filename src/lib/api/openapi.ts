@@ -108,6 +108,22 @@ const routes: Record<string, Partial<Record<"get" | "post" | "put" | "patch" | "
     get: { tag: "Perfil", summary: "Vista previa del resumen de los lunes (gasto de la semana pasada, cambio, categoría principal, presupuesto)" },
     post: { tag: "Perfil", summary: "Envía el resumen semanal ahora a tus dispositivos" },
   },
+  "/me/releases": {
+    get: { tag: "Perfil", summary: "Novedades aún no vistas (solo la más reciente si nunca viste ninguna) y qué reportes tuyos arreglan" },
+  },
+  "/me/releases/seen": {
+    post: { tag: "Perfil", summary: "Marca las novedades como vistas hasta esta versión, en todos tus dispositivos", body: S.ReleaseSeen },
+  },
+  "/problem-reports": {
+    get: { tag: "Ayuda", summary: "Tus reportes de problemas e ideas, con su estado y la respuesta del equipo" },
+    post: { tag: "Ayuda", summary: "Reporta un problema o comparte una idea (máx. 10 por hora)", body: S.ProblemReportCreate, status: 201 },
+  },
+  "/admin/problem-reports": {
+    get: { tag: "Admin", summary: "Todos los reportes, más nuevos primero (solo ADMIN_EMAILS; 404 para el resto)", query: S.ProblemReportQuery },
+  },
+  "/admin/problem-reports/{id}": {
+    patch: { tag: "Admin", summary: "Cambia el estado de un reporte y su nota (solo ADMIN_EMAILS; 404 para el resto)", body: S.ProblemReportUpdate },
+  },
   "/splits": {
     get: { tag: "Compartidos", summary: "Gastos compartidos: quién te debe cuánto y lo que ya te pagaron" },
     post: { tag: "Compartidos", summary: "Divide un gasto: la parte de cada persona de un movimiento que pagaste tú", body: S.SplitCreate, status: 201 },
