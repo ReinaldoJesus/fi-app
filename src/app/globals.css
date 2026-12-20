@@ -130,3 +130,14 @@ form div:has(> label):has(input:focus, select:focus, textarea:focus) > label { c
 .legal a { color: #007aff; }
 .legal strong { color: #1d1d1f; font-weight: 600; }
 .dark .legal strong { color: #fff; }
+
+/* Phones: iOS Safari zooms into any field whose text is under 16px when you tap it.
+   On touch screens every field uses 16px, so tapping one never zooms the page
+   (pinch-to-zoom still works). Unlayered, so it wins over the text-[13px]/[14px] utilities. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
