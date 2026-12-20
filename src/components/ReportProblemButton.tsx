@@ -2,6 +2,7 @@
 import { useId, useRef, useState, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import { AnimatePresence, motion } from "motion/react"
+import { useKeyboardInset } from "@/lib/useKeyboardInset"
 import { api, type ProblemReport } from "@/lib/api/client"
 
 type Kind = "bug" | "idea" | "other"
@@ -57,12 +58,16 @@ export default function ReportProblemButton({ children, className = "", onSent }
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
   const [session, setSession] = useState(0)
+  const [isOpen, setIsOpen] = useState(false)
+  // On the phone the sheet rides on top of the keyboard instead of hiding under it.
+  const keyboard = useKeyboardInset(isOpen)
 
   function open() {
     setDevice(deviceName())
     setSent(false)
     setError(null)
     setSession(s => s + 1)
+    setIsOpen(true)
     dialogRef.current?.showModal()
   }
   function close() {
@@ -97,11 +102,13 @@ export default function ReportProblemButton({ children, className = "", onSent }
 
       <dialog ref={dialogRef}
         aria-labelledby={`${uid}-title`}
-        className="bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-white w-full max-w-none sm:max-w-md m-0 mt-auto sm:m-auto rounded-t-3xl sm:rounded-3xl p-0 shadow-2xl border border-black/[0.08] dark:border-white/[0.08] backdrop:bg-black/40 backdrop:backdrop-blur-[2px]"
+        onClose={() => setIsOpen(false)}
+        style={keyboard ? { marginBottom: keyboard, maxHeight: `calc(100dvh - ${keyboard}px - 8px)` } : undefined}
+        className={`bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-white w-full max-w-none sm:max-w-md m-0 mt-auto sm:m-auto rounded-t-3xl sm:rounded-3xl p-0 shadow-2xl border border-black/[0.08] dark:border-white/[0.08] backdrop:bg-black/40 backdrop:backdrop-blur-[2px] overflow-y-auto overscroll-contain transition-[margin] duration-200 ${keyboard ? "rounded-3xl" : ""}`}
         onClick={e => { if (e.target === e.currentTarget) close() }}>
         <motion.div key={session} initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
           transition={{ type: "spring", stiffness: 380, damping: 32 }}
-          className="px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6">
+          className={`px-5 pt-3 sm:p-6 ${keyboard ? "pb-4" : "pb-[max(1.25rem,env(safe-area-inset-bottom))]"}`}>
           <div className="sm:hidden mx-auto mb-3 h-1 w-9 rounded-full bg-black/15 dark:bg-white/20" aria-hidden />
 
           <AnimatePresence mode="wait" initial={false}>
@@ -154,7 +161,7 @@ export default function ReportProblemButton({ children, className = "", onSent }
                   })}
                 </div>
 
-                <textarea value={message} onChange={e => setMessage(e.target.value)} maxLength={2000} rows={5} autoFocus
+                <textarea value={message} onChange={e => setMessage(e.target.value)} maxLength={2000} rows={keyboard ? 3 : 5} autoFocus
                   placeholder={current.placeholder} aria-label="Tu mensaje"
                   className="mt-3 w-full resize-none px-4 py-3 rounded-xl bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-transparent placeholder-[#aeaeb2] dark:placeholder-[#636366] text-[14px] leading-relaxed focus:outline-none focus:bg-white dark:focus:bg-[#1c1c1e] focus:border-[#007aff]/40 focus:shadow-[0_0_0_4px_rgba(0,122,255,0.12)] transition-all duration-200" />
 
