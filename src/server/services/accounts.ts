@@ -8,7 +8,7 @@ import { num, numOrNull } from "./guards"
 
 const accountSelect = {
   id: true, name: true, type: true, balance: true, creditLimit: true, currency: true,
-  color: true, bank: true, createdAt: true,
+  color: true, bank: true, closingDay: true, dueDay: true, createdAt: true,
   _count: { select: { transactions: true } },
 } as const
 
@@ -46,6 +46,8 @@ export async function createAccount(userId: string, input: z.infer<typeof Accoun
     data: {
       name: input.name, type: input.type, bank: input.bank ?? null, color: input.color,
       currency: input.currency, balance, creditLimit, userId,
+      closingDay: isCredit ? (input.closingDay ?? null) : null,
+      dueDay: isCredit ? (input.dueDay ?? null) : null,
     },
     select: accountSelect,
   })
@@ -96,14 +98,14 @@ export async function getAccountStatement(userId: string, accountId: string) {
   const [account, transactions] = await Promise.all([
     prisma.finAccount.findFirst({
       where: { id: accountId, userId },
-      select: { id: true, name: true, type: true, balance: true, creditLimit: true, color: true, currency: true },
+      select: { id: true, name: true, type: true, balance: true, creditLimit: true, color: true, currency: true, closingDay: true, dueDay: true },
     }),
     prisma.transaction.findMany({
       where: { userId, OR: [{ accountId }, { toAccountId: accountId }] },
       orderBy: { date: "desc" },
       select: {
         id: true, amount: true, type: true, description: true, date: true,
-        accountId: true, toAccountId: true,
+        accountId: true, toAccountId: true, installments: true,
         category: { select: { name: true, color: true, icon: true } },
         account: { select: { id: true, name: true } },
         toAccount: { select: { id: true, name: true } },

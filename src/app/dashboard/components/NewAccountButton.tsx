@@ -130,6 +130,11 @@ export default function NewAccountButton({ country }: { country?: string | null 
                 <input name="usedAmount" type="number" min="0" step="any" defaultValue="0" className={`${inputCls} tabular-nums`} /></div>
               <div><label className={labelCls}>Límite ({currency})</label>
                 <input name="creditLimit" type="number" min="0" step="any" defaultValue="0" className={`${inputCls} tabular-nums`} /></div>
+              <div><label className={labelCls}>Día de cierre</label>
+                <input name="closingDay" type="number" min="1" max="31" inputMode="numeric" placeholder="Ej: 20" className={`${inputCls} tabular-nums`} /></div>
+              <div><label className={labelCls}>Día de pago</label>
+                <input name="dueDay" type="number" min="1" max="31" inputMode="numeric" placeholder="Ej: 5" className={`${inputCls} tabular-nums`} /></div>
+              <p className="col-span-2 -mt-1 text-[11px] text-[#86868b]">Opcional: con estos días Clarifi te dice cuánto pagar y cuándo.</p>
             </div>
           ) : (
             <div><label className={labelCls}>Saldo actual ({currency})</label>

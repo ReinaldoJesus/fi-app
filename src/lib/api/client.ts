@@ -73,6 +73,7 @@ const qs = (params: Record<string, string | number | undefined>) => {
 
 type WithId = { id: string }
 
+export type { CardStatement } from "@/server/services/creditCards"
 export type WalletCard = { card: string; accountId: string | null; payments: number; current: [string, number][] }
 export type WhatsAppStatus = { enabled: boolean; botNumber: string | null; linked: boolean; phone: string | null }
 export type Split = {
@@ -157,6 +158,8 @@ export const api = {
     remove: (id: string) => del<WithId>(`/accounts/${id}`),
     reconcile: (id: string, realBalance: number) =>
       post<{ delta: number; balance: number }>(`/accounts/${id}/reconcile`, { realBalance }),
+    /** Credit cards: due amount and date, open cycle, installments, spending by category. */
+    statement: (id: string) => get<import("@/server/services/creditCards").CardStatement>(`/accounts/${id}/statement`),
   },
   transactions: {
     list: (q: In<typeof S.TransactionListQuery> = {}) =>

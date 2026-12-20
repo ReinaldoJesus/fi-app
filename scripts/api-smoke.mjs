@@ -584,6 +584,32 @@ console.log("\nweekly summary · net worth")
 
 }
 
+// ── Credit card: installments and statement ───────────────────────────────
+console.log("\ncredit card statement · installments")
+{
+  const card = (await call("POST", "/api/v1/accounts", { name: "QA Cuotas", type: "CREDIT_CARD", creditLimit: 900000, closingDay: 20, dueDay: 5 })).data
+  check("card keeps closing and due days", card?.closingDay === 20 && card?.dueDay === 5, card)
+  const today = new Date().toISOString().slice(0, 10)
+  const buy = await call("POST", "/api/v1/transactions", { type: "EXPENSE", amount: 120000, accountId: card.id, description: "QA notebook", installments: 12, date: today })
+  check("expense in 12 installments", buy.status === 201 && buy.data?.installments === 12, buy)
+  const single = await call("POST", "/api/v1/transactions", { type: "EXPENSE", amount: 5000, accountId: A.id, description: "QA débito", installments: 6, date: today })
+  check("installments ignored outside a credit card", single.status === 201 && single.data?.installments === null, single)
+  const st = await call("GET", `/api/v1/accounts/${card.id}/statement`)
+  const plan = st.data?.installments?.find(p => p.transactionId === buy.data.id)
+  check("statement lists the installment plan (10.000/mes)", st.status === 200 && plan?.count === 12 && plan?.monthly === 10000 && plan?.left === 120000, st.data?.installments)
+  check("open cycle carries one installment", st.data?.current?.amount === 10000, st.data?.current)
+  check("installments ahead of the next statement", st.data?.future === 110000, st.data?.future)
+  check("6 upcoming statements", st.data?.upcoming?.length === 6, st.data?.upcoming)
+  check("statement of a checking account → 400", (await call("GET", `/api/v1/accounts/${A.id}/statement`)).status === 400)
+  check("closing day out of range → 400", (await call("PATCH", `/api/v1/accounts/${card.id}`, { closingDay: 40 })).status === 400)
+  const one = await call("PATCH", `/api/v1/transactions/${buy.data.id}`, { installments: 1 })
+  check("back to a single payment", one.data?.installments === null, one)
+  const sum = await call("GET", "/api/v1/reports/summary")
+  check("summary splits credit spending", typeof sum.data?.expensesCredit === "number" && sum.data.expensesCredit >= 120000 && Array.isArray(sum.data?.cards), sum.data?.expensesCredit)
+  await call("DELETE", `/api/v1/transactions/${single.data.id}`)
+  await call("DELETE", `/api/v1/accounts/${card.id}`)
+}
+
 // ── Cleanup of what this run created (the test user itself stays) ──────────
 for (const id of [A.id, B.id, C.data.id]) await call("DELETE", `/api/v1/accounts/${id}`)
 await call("DELETE", `/api/v1/savings-goals/${goal.data.id}`)

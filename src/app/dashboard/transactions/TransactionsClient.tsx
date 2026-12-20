@@ -16,6 +16,7 @@ type Tx = {
   category: { id: string; name: string; color: string; icon: string | null } | null
   account: { id: string; name: string }
   hasReceipt?: boolean
+  installments?: number | null
 }
 type Account = { id: string; name: string; type: string; balance: number }
 type Category = { id: string; name: string; type: string; icon: string | null }
@@ -483,7 +484,7 @@ export default function TransactionsClient({
                         {t.description ?? t.category?.name ?? "Sin descripción"}
                       </p>
                       <p className="text-[11px] text-[#86868b] mt-0.5">
-                        {t.account.name}{t.category && <> · {t.category.name}</>}
+                        {t.account.name}{t.category && <> · {t.category.name}</>}{t.installments && t.installments > 1 ? <> · {t.installments} cuotas</> : null}
                       </p>
                       {t.notes && <p className="text-[11px] text-[#86868b] mt-0.5 truncate italic">{t.notes}</p>}
                       {t.hasReceipt && (
@@ -817,8 +818,14 @@ export default function TransactionsClient({
               <textarea name="notes" placeholder="Detalles adicionales..." rows={2} defaultValue={editing.notes ?? ""} className={inputCls + " resize-none"} /></div>
             <div><label className={labelCls}>Cuenta</label>
               <select name="accountId" defaultValue={editing.account.id} className={inputCls}>
-                {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                {accounts.map(a => <option key={a.id} value={a.id}>{a.type === "CREDIT_CARD" ? `💳 ${a.name}` : a.name}</option>)}
               </select></div>
+            {editing.type === "EXPENSE" && accounts.some(a => a.type === "CREDIT_CARD") && (
+              <div><label className={labelCls}>Cuotas (solo tarjeta de crédito)</label>
+                <select name="installments" defaultValue={String(editing.installments ?? 1)} className={inputCls}>
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 24, 36, 48].map(n => <option key={n} value={n}>{n === 1 ? "Sin cuotas" : `${n} cuotas · ${fmt(Math.round(editing.amount / n))} al mes`}</option>)}
+                </select></div>
+            )}
             <div><label className={labelCls}>Categoría</label>
               <select name="categoryId" defaultValue={editing.category?.id ?? ""} className={inputCls}>
                 <option value="">Sin categoría</option>

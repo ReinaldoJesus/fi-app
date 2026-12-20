@@ -54,11 +54,14 @@ const routes: Record<string, Partial<Record<"get" | "post" | "put" | "patch" | "
   },
   "/accounts/{id}": {
     get: { tag: "Cuentas", summary: "Obtiene una cuenta" },
-    patch: { tag: "Cuentas", summary: "Edita nombre, banco, color o cupo", body: S.AccountUpdate },
+    patch: { tag: "Cuentas", summary: "Edita nombre, banco, color, cupo o días de cierre y pago", body: S.AccountUpdate },
     delete: { tag: "Cuentas", summary: "Elimina una cuenta y sus movimientos" },
   },
   "/accounts/{id}/reconcile": {
     post: { tag: "Cuentas", summary: "Ajusta el saldo al real registrando la diferencia", body: S.AccountReconcile },
+  },
+  "/accounts/{id}/statement": {
+    get: { tag: "Cuentas", summary: "Tarjeta de crédito: estado de cuenta (facturado, fecha de pago, ciclo en curso, cuotas y gastos por categoría)" },
   },
   "/accounts/{id}/transactions": {
     get: { tag: "Cuentas", summary: "Cartola: movimientos de la cuenta", query: S.TransactionListQuery },

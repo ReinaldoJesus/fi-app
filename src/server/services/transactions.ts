@@ -39,7 +39,7 @@ function balanceOps(effects: { accountId: string; delta: number }[]) {
 
 const txSelect = {
   id: true, amount: true, type: true, description: true, notes: true, date: true,
-  accountId: true, toAccountId: true, categoryId: true, createdAt: true,
+  accountId: true, toAccountId: true, categoryId: true, installments: true, createdAt: true,
   category: { select: { id: true, name: true, color: true, icon: true } },
   account: { select: { id: true, name: true } },
   toAccount: { select: { id: true, name: true } },
@@ -85,6 +85,13 @@ export async function getTransaction(userId: string, id: string) {
   return serializeTransaction(t)
 }
 
+/** Installments make sense only for a credit card expense; anything else is one payment. */
+async function installmentsFor(type: string, accountId: string, n: number | null | undefined) {
+  if (!n || n < 2 || type !== "EXPENSE") return null
+  const acc = await prisma.finAccount.findUnique({ where: { id: accountId }, select: { type: true } })
+  return acc?.type === "CREDIT_CARD" ? n : null
+}
+
 export async function createTransaction(userId: string, input: z.infer<typeof TransactionCreate>) {
   await assertAccounts(userId, [input.accountId])
   await assertCategories(userId, [input.categoryId], input.type)
@@ -98,6 +105,7 @@ export async function createTransaction(userId: string, input: z.infer<typeof Tr
     userId,
     accountId: input.accountId,
     categoryId: input.categoryId ?? null,
+    installments: await installmentsFor(input.type, input.accountId, input.installments),
   }
   const [created] = await prisma.$transaction([
     prisma.transaction.create({ data, select: txSelect }),
@@ -149,6 +157,10 @@ export async function updateTransaction(userId: string, id: string, input: z.inf
     if (categoryId) await assertCategories(userId, [categoryId], type as 'INCOME' | 'EXPENSE')
   }
 
+  // Keep the installments unless the update says otherwise; drop them if it's no longer a card expense.
+  const installments = isTransfer ? null
+    : await installmentsFor(type, accountId, input.installments !== undefined ? input.installments : old.installments)
+
   const before = balanceEffects({ type: old.type, amount: num(old.amount), accountId: old.accountId, toAccountId: old.toAccountId })
   const after = balanceEffects({ type, amount, accountId, toAccountId: old.toAccountId })
 
@@ -160,6 +172,7 @@ export async function updateTransaction(userId: string, id: string, input: z.inf
         amount,
         accountId,
         categoryId,
+        installments,
         ...(input.description !== undefined ? { description: input.description } : {}),
         ...(input.notes !== undefined ? { notes: input.notes } : {}),
         ...(input.date ? { date: parseDateInput(input.date) } : {}),
@@ -235,7 +248,7 @@ export async function getTransactionsOverview(userId: string) {
       where: { userId, date: { gte: twoYearsAgo } },
       orderBy: [{ date: "desc" }, { createdAt: "desc" }],
       select: {
-        id: true, amount: true, type: true, description: true, notes: true, date: true, createdAt: true,
+        id: true, amount: true, type: true, description: true, notes: true, date: true, createdAt: true, installments: true,
         category: { select: { id: true, name: true, color: true, icon: true } },
         account: { select: { id: true, name: true } },
         receipt: { select: { id: true } },

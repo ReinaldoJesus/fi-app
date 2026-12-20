@@ -15,6 +15,7 @@ import ProductIcon from "@/components/ProductIcon"
 import { QuickActionContent, quickActionCls } from "@/components/QuickAction"
 import { card, sectionTitle, eyebrow, linkAction, ACCOUNT_TYPE_LABEL } from "@/lib/ui"
 import { fmtCurrency } from "@/lib/fmt"
+import CardsDue from "./components/CardsDue"
 
 function clp(n: number) {
   return new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 }).format(n)
@@ -39,7 +40,7 @@ export default async function DashboardPage() {
   const budgetStatus = Object.fromEntries(
     raw.budgetProgress.map(b => [b.categoryId, { budget: b.budget, spent: b.spent }])
   )
-  const { checkingBalance, creditDebt, netBalance, incomeMonth, expensesMonth, recentTransactions, categories, subscriptions, budgetProgress } = raw
+  const { checkingBalance, creditDebt, netBalance, incomeMonth, expensesMonth, expensesCredit, cards, recentTransactions, categories, subscriptions, budgetProgress } = raw
   const accounts = raw.accounts
   const activeSubs = subscriptions
   const totalSubsMonthly = activeSubs.reduce((sum, s) => sum + s.amount, 0)
@@ -271,6 +272,8 @@ export default async function DashboardPage() {
         </StaggerItem>
       )}
 
+      {cards.length > 0 && <StaggerItem><CardsDue cards={cards} /></StaggerItem>}
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
 
         {/* Left column */}
@@ -405,6 +408,23 @@ export default async function DashboardPage() {
                 </span>
                 <PrivateAmount countUp value={clp(expensesMonth)} className="text-[14px] font-semibold text-[#1d1d1f] dark:text-white tabular-nums" />
               </div>
+              {cards.length > 0 && expensesMonth > 0 && (
+                // Same spending, split by where the money came from: credit is paid later.
+                <div className="ml-4 rounded-xl bg-[#f5f5f7] dark:bg-white/[0.04] px-3 py-2.5 space-y-2">
+                  <div className="flex h-1.5 rounded-full overflow-hidden bg-black/[0.06] dark:bg-white/[0.08]">
+                    <div className="h-full bg-[#5e5ce6]" style={{ width: `${Math.round((expensesCredit / expensesMonth) * 100)}%` }} />
+                    <div className="h-full bg-[#34c759]" style={{ width: `${100 - Math.round((expensesCredit / expensesMonth) * 100)}%` }} />
+                  </div>
+                  <div className="flex items-center justify-between text-[12px]">
+                    <span className="flex items-center gap-1.5 text-[#6e6e73] dark:text-[#8e8e93]"><span className="w-1.5 h-1.5 rounded-full bg-[#5e5ce6]" />Con tarjeta de crédito</span>
+                    <PrivateAmount value={clp(expensesCredit)} className="font-semibold tabular-nums text-[#1d1d1f] dark:text-white" />
+                  </div>
+                  <div className="flex items-center justify-between text-[12px]">
+                    <span className="flex items-center gap-1.5 text-[#6e6e73] dark:text-[#8e8e93]"><span className="w-1.5 h-1.5 rounded-full bg-[#34c759]" />Con tu plata</span>
+                    <PrivateAmount value={clp(expensesMonth - expensesCredit)} className="font-semibold tabular-nums text-[#1d1d1f] dark:text-white" />
+                  </div>
+                </div>
+              )}
               <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.06] flex items-center justify-between">
                 <span className="text-[13px] font-semibold text-[#1d1d1f] dark:text-white">Resultado</span>
                 <PrivateAmount countUp

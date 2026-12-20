@@ -37,6 +37,14 @@ const dateInput = z
   .string()
   .refine(s => /^\d{4}-\d{2}-\d{2}$/.test(s) || !Number.isNaN(Date.parse(s)), "Fecha inválida")
 
+/** Day of the month 1–31, or null to clear it. */
+const optionalDay = (label: string) =>
+  z.preprocess(v => (v === "" ? null : v), z.coerce.number().int().min(1, `${label}: entre 1 y 31`).max(31, `${label}: entre 1 y 31`).nullable().optional())
+
+/** Credit card purchase in installments: 1 (or empty) = a single payment. */
+const installments = () =>
+  z.preprocess(v => (v === "" || v === "1" || v === 1 ? null : v), z.coerce.number().int().min(2, "Mínimo 2 cuotas").max(48, "Máximo 48 cuotas").nullable().optional())
+
 const bool = z.preprocess(v => (v === "true" || v === "on" ? true : v === "false" ? false : v), z.boolean())
 
 export const AccountType = z.enum(["CHECKING", "SAVINGS", "CREDIT_CARD", "CASH", "INVESTMENT"])
@@ -57,6 +65,9 @@ export const AccountCreate = z.object({
   /** Credit cards: limit and amount already used. */
   creditLimit: optionalMoney(),
   usedAmount: optionalMoney(),
+  /** Credit cards: statement closing day and payment due day. */
+  closingDay: optionalDay("Día de cierre"),
+  dueDay: optionalDay("Día de pago"),
 })
 
 export const AccountUpdate = z.object({
@@ -64,6 +75,8 @@ export const AccountUpdate = z.object({
   bank: optionalText(80),
   color: color.optional(),
   creditLimit: optionalMoney(),
+  closingDay: optionalDay("Día de cierre"),
+  dueDay: optionalDay("Día de pago"),
 })
 
 export const AccountReconcile = z.object({
@@ -80,6 +93,8 @@ export const TransactionCreate = z.object({
   description: optionalText(200),
   notes: optionalText(2000),
   date: z.preprocess(blankToUndefined, dateInput.optional()),
+  /** Credit card expenses only: number of monthly installments. */
+  installments: installments(),
 })
 
 export const TransactionUpdate = z.object({
@@ -90,6 +105,7 @@ export const TransactionUpdate = z.object({
   description: optionalText(200),
   notes: optionalText(2000),
   date: z.preprocess(blankToUndefined, dateInput.optional()),
+  installments: installments(),
 })
 
 /** Several movements at once (e.g. a whole month); balances are reverted. */

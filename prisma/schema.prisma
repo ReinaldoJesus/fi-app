@@ -112,6 +112,9 @@ model FinAccount {
   type        AccountType
   balance     Decimal     @default(0) @db.Decimal(14, 2)
   creditLimit Decimal?    @db.Decimal(14, 2)
+  /// Credit cards: day of the month the statement closes and the day it must be paid.
+  closingDay  Int?
+  dueDay      Int?
   currency    String      @default("CLP")
   color       String      @default("#10b981")
   icon        String?
@@ -158,6 +161,8 @@ model Transaction {
   accountId   String
   toAccountId String?
   categoryId  String?
+  /// Credit card purchase in N monthly installments (null = one payment).
+  installments Int?
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 

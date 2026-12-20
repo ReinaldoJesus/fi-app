@@ -2,6 +2,7 @@ import "server-only"
 import { prisma } from "@/lib/prisma"
 import { todayParts } from "../dates"
 import { num, numOrNull } from "./guards"
+import { cardsDueSummary } from "./creditCards"
 
 /** Home screen: balances, month totals, recent movements, budgets and upcoming charges. */
 export async function getSummary(userId: string) {
@@ -17,7 +18,7 @@ export async function getSummary(userId: string) {
     }),
     prisma.transaction.findMany({
       where: { userId, date: { gte: startOfMonth, lte: endOfMonth } },
-      select: { amount: true, type: true, categoryId: true },
+      select: { amount: true, type: true, categoryId: true, account: { select: { type: true } } },
     }),
     prisma.transaction.findMany({
       where: { userId },
@@ -56,6 +57,11 @@ export async function getSummary(userId: string) {
     .reduce((s, a) => s + Math.abs(Math.min(0, num(a.balance))), 0)
   const incomeMonth = monthTransactions.filter(t => t.type === "INCOME").reduce((s, t) => s + num(t.amount), 0)
   const expensesMonth = monthTransactions.filter(t => t.type === "EXPENSE").reduce((s, t) => s + num(t.amount), 0)
+  // Spent on credit (a debt to pay later) vs with the user's own money (debit, cash, transfer).
+  const expensesCredit = monthTransactions
+    .filter(t => t.type === "EXPENSE" && t.account.type === "CREDIT_CARD")
+    .reduce((s, t) => s + num(t.amount), 0)
+  const cards = accounts.some(a => a.type === "CREDIT_CARD") ? await cardsDueSummary(userId, now) : []
 
   const budgetProgress = budgets
     .map(b => {
@@ -83,6 +89,8 @@ export async function getSummary(userId: string) {
     netBalance: checkingBalance - creditDebt,
     incomeMonth,
     expensesMonth,
+    expensesCredit,
+    cards,
     defaultAccountId: user?.defaultAccountId ?? null,
     accounts: accounts.map(a => ({ ...a, balance: num(a.balance), creditLimit: numOrNull(a.creditLimit) })),
     recentTransactions: recentTransactions.map(t => ({ ...t, amount: num(t.amount), date: t.date.toISOString() })),
@@ -100,7 +108,7 @@ export async function getAnalytics(userId: string, months = 6) {
   const [txs, budgets, categories, accounts] = await Promise.all([
     prisma.transaction.findMany({
       where: { userId, date: { gte: since }, type: { in: ["INCOME", "EXPENSE"] } },
-      select: { amount: true, type: true, date: true, category: { select: { id: true, name: true, color: true, icon: true } } },
+      select: { amount: true, type: true, date: true, account: { select: { type: true } }, category: { select: { id: true, name: true, color: true, icon: true } } },
     }),
     prisma.budget.findMany({
       where: { userId, year: now.getFullYear(), month: now.getMonth() + 1 },
@@ -115,7 +123,7 @@ export async function getAnalytics(userId: string, months = 6) {
 
   const netWorth = accounts.reduce((s, a) => s + num(a.balance), 0)
 
-  const monthsArr: { label: string; income: number; expense: number; savings: number }[] = []
+  const monthsArr: { label: string; income: number; expense: number; savings: number; credit: number }[] = []
   for (let i = months - 1; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
     const label = new Intl.DateTimeFormat("es-CL", { month: "short" }).format(d)
@@ -123,7 +131,8 @@ export async function getAnalytics(userId: string, months = 6) {
     const monthTxs = txs.filter(t => t.date.getFullYear() === y && t.date.getMonth() === m)
     const income = monthTxs.filter(t => t.type === "INCOME").reduce((s, t) => s + num(t.amount), 0)
     const expense = monthTxs.filter(t => t.type === "EXPENSE").reduce((s, t) => s + num(t.amount), 0)
-    monthsArr.push({ label: label.charAt(0).toUpperCase() + label.slice(1), income, expense, savings: income - expense })
+    const credit = monthTxs.filter(t => t.type === "EXPENSE" && t.account.type === "CREDIT_CARD").reduce((s, t) => s + num(t.amount), 0)
+    monthsArr.push({ label: label.charAt(0).toUpperCase() + label.slice(1), income, expense, savings: income - expense, credit })
   }
 
   // Net worth at the end of each month: today's balances minus what came in / went out since.

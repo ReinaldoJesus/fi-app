@@ -36,6 +36,9 @@ export default function NewTransactionButton({
   // "Lo pagué yo y lo comparto": names of the others; each owes an equal part.
   const [showSplit, setShowSplit] = useState(false)
   const [splitWith, setSplitWith] = useState("")
+  // Credit card purchase: how many monthly installments (1 = a single payment).
+  const [cuotas, setCuotas] = useState(1)
+  const [customCuotas, setCustomCuotas] = useState(false)
   const today = new Date().toLocaleDateString("en-CA")
 
   const budgetInfo = type === "EXPENSE" && selectedCategoryId && budgetStatus?.[selectedCategoryId]
@@ -62,6 +65,8 @@ export default function NewTransactionButton({
     setShowNotes(false)
     setShowSplit(false)
     setSplitWith("")
+    setCuotas(1)
+    setCustomCuotas(false)
     setSelectedCategoryId(defaultCategory(t, hints))
     setAccountId(defaultAccount(hints))
     setFormKey(k => k + 1)
@@ -207,8 +212,37 @@ export default function NewTransactionButton({
 
             <div><label className={labelCls}>Cuenta</label>
               <select name="accountId" required value={accountId} onChange={e => setAccountId(e.target.value)} className={inputCls}>
-                {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                {accounts.map((a) => <option key={a.id} value={a.id}>{a.type === "CREDIT_CARD" ? `💳 ${a.name}` : a.name}</option>)}
               </select></div>
+
+            {type === "EXPENSE" && accounts.find(a => a.id === accountId)?.type === "CREDIT_CARD" && (
+              <div>
+                <label className={labelCls}>Cuotas</label>
+                <input type="hidden" name="installments" value={cuotas > 1 ? cuotas : ""} />
+                <div className="flex gap-1.5 flex-wrap">
+                  {[1, 3, 6, 12].map(n => (
+                    <button key={n} type="button" onClick={() => { setCuotas(n); setCustomCuotas(false) }}
+                      className={`px-3.5 py-1.5 rounded-full text-[13px] font-semibold transition-colors ${!customCuotas && cuotas === n ? "bg-[#5e5ce6] text-white" : "bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-white"}`}>
+                      {n === 1 ? "Sin cuotas" : n}
+                    </button>
+                  ))}
+                  <button type="button" onClick={() => { setCustomCuotas(true); if ([1, 3, 6, 12].includes(cuotas)) setCuotas(2) }}
+                    className={`px-3.5 py-1.5 rounded-full text-[13px] font-semibold transition-colors ${customCuotas ? "bg-[#5e5ce6] text-white" : "bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-white"}`}>
+                    Otra
+                  </button>
+                </div>
+                {customCuotas && (
+                  <input type="number" min={2} max={48} inputMode="numeric" value={cuotas} autoFocus
+                    onChange={e => setCuotas(Math.max(1, Math.min(48, Number(e.target.value) || 1)))}
+                    className={`${inputCls} mt-2`} placeholder="Número de cuotas" />
+                )}
+                {cuotas > 1 && typed > 0 && (
+                  <p className="mt-1.5 text-[12px] text-[#6e6e73] dark:text-[#8e8e93]">
+                    {cuotas} cuotas de <b className="text-[#5e5ce6]">{fmt(Math.round(typed / cuotas))}</b> al mes. El cupo se usa completo hoy.
+                  </p>
+                )}
+              </div>
+            )}
 
             {categories.filter((c) => c.type === type).length > 0 && (
               <div>

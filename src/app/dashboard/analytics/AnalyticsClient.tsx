@@ -8,7 +8,7 @@ import {
   ResponsiveContainer, PieChart, Pie, Cell, AreaChart, Area,
 } from "recharts"
 
-type MonthData = { label: string; income: number; expense: number; savings: number }
+type MonthData = { label: string; income: number; expense: number; savings: number; credit: number }
 type CatData = { name: string; color: string; icon: string | null; amount: number }
 
 const fmt = (n: number) =>
@@ -252,6 +252,62 @@ export default function AnalyticsClient({
           <span className="flex items-center gap-1.5 text-[11px] text-[#86868b]"><span className="w-2.5 h-2.5 rounded-full bg-[#ff3b30]" />Gastos</span>
         </div>
       </Reveal>
+
+      {/* Spending by where the money came from: credit is a bill for later */}
+      {months.some(m => m.credit > 0) && (() => {
+        const split = months.map(m => ({ label: m.label, credit: m.credit, own: Math.max(0, m.expense - m.credit) }))
+        const totalCredit = split.reduce((t, m) => t + m.credit, 0)
+        const totalAll = split.reduce((t, m) => t + m.credit + m.own, 0)
+        const pct = totalAll > 0 ? Math.round((totalCredit / totalAll) * 100) : 0
+        return (
+          <Reveal className="bg-white dark:bg-[#1c1c1e] rounded-2xl border border-black/[0.09] dark:border-white/[0.07] shadow-[0_2px_12px_rgba(0,0,0,0.07),0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none p-5 mb-6">
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div>
+                <p className="text-[11px] font-semibold text-[#86868b] uppercase tracking-wide">Crédito vs tu plata</p>
+                <p className="text-[12px] text-[#86868b] mt-0.5">Lo pagado con tarjeta de crédito se paga en el estado siguiente</p>
+              </div>
+              <div className="text-right">
+                <p className="text-[22px] font-semibold tabular-nums text-[#5e5ce6] leading-none"><CountUp value={`${pct}%`} /></p>
+                <p className="text-[11px] text-[#86868b] mt-1">con crédito</p>
+              </div>
+            </div>
+            {mounted ? (
+              <ResponsiveContainer width="100%" height={180}>
+                <BarChart data={split} barCategoryGap="30%">
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(0,0,0,0.05)" vertical={false} />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#86868b" }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 10, fill: "#86868b" }} axisLine={false} tickLine={false}
+                    tickFormatter={v => v >= 1000000 ? `${(v / 1000000).toFixed(1)}M` : v >= 1000 ? `${(v / 1000).toFixed(0)}K` : String(v)} />
+                  <Tooltip
+                    content={({ active, payload, label }) => {
+                      if (!active || !payload?.length) return null
+                      return (
+                        <div className="bg-white dark:bg-[#2c2c2e] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-3 py-2 shadow-lg text-[12px]">
+                          <p className="font-semibold text-[#1d1d1f] dark:text-white mb-1">{label}</p>
+                          {payload.map(p => (
+                            <p key={String(p.dataKey)} style={{ color: p.dataKey === "credit" ? "#5e5ce6" : "#34c759" }}>
+                              {p.dataKey === "credit" ? "Con crédito" : "Con tu plata"}: {fmt(Number(p.value))}
+                            </p>
+                          ))}
+                        </div>
+                      )
+                    }}
+                    cursor={{ fill: "rgba(0,0,0,0.03)" }}
+                  />
+                  <Bar dataKey="own" stackId="s" fill="#34c759" animationBegin={150} animationDuration={1100} animationEasing="ease-out" />
+                  <Bar dataKey="credit" stackId="s" fill="#5e5ce6" radius={[4, 4, 0, 0]} animationBegin={350} animationDuration={1100} animationEasing="ease-out" />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-[180px] bg-[#f5f5f7] dark:bg-white/[0.04] rounded-xl animate-pulse" />
+            )}
+            <div className="flex gap-4 mt-3">
+              <span className="flex items-center gap-1.5 text-[11px] text-[#86868b]"><span className="w-2.5 h-2.5 rounded-full bg-[#5e5ce6]" />Con tarjeta de crédito</span>
+              <span className="flex items-center gap-1.5 text-[11px] text-[#86868b]"><span className="w-2.5 h-2.5 rounded-full bg-[#34c759]" />Con tu plata</span>
+            </div>
+          </Reveal>
+        )
+      })()}
 
       {/* Monthly savings chart */}
       <Reveal className="bg-white dark:bg-[#1c1c1e] rounded-2xl border border-black/[0.09] dark:border-white/[0.07] shadow-[0_2px_12px_rgba(0,0,0,0.07),0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-none p-5 mb-6">

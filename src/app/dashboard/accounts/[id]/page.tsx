@@ -7,6 +7,8 @@ import { fmtCurrency } from "@/lib/fmt"
 import ProductIcon from "@/components/ProductIcon"
 import { card, ACCOUNT_TYPE_LABEL } from "@/lib/ui"
 import { ProgressBar } from "@/components/motion"
+import { getCardStatement } from "@/server/services/creditCards"
+import CardStatementPanel from "./CardStatementPanel"
 
 
 type TxRow = Awaited<ReturnType<typeof getAccountStatement>>["transactions"][number]
@@ -32,6 +34,7 @@ export default async function AccountDetailPage({ params }: { params: Promise<{ 
   if (!account) notFound()
 
   const isCredit = account.type === "CREDIT_CARD"
+  const cardStatement = isCredit ? await getCardStatement(session!.user!.id!, id) : null
   const balance = Number(account.balance)
   const creditLimit = account.creditLimit ? Number(account.creditLimit) : null
   const cur = account.currency ?? "CLP"
@@ -117,6 +120,8 @@ export default async function AccountDetailPage({ params }: { params: Promise<{ 
         </div>
       </section>
 
+      {cardStatement && <CardStatementPanel data={cardStatement} />}
+
       {/* Statement totals */}
       {/* Two tiles on phones (the count is already in the statement header), three from sm up.
           Amounts never wrap: the "−" stays with the number and the size follows the screen. */}
@@ -139,7 +144,7 @@ export default async function AccountDetailPage({ params }: { params: Promise<{ 
       <section className={card}>
         <div className="px-5 py-4 flex items-center justify-between border-b border-black/[0.06] dark:border-white/[0.05]">
           <div>
-            <h2 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white tracking-tight">{isCredit ? "Estado de cuenta" : "Cartola de movimientos"}</h2>
+            <h2 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white tracking-tight">{isCredit ? "Movimientos de la tarjeta" : "Cartola de movimientos"}</h2>
             <p className="text-[12px] text-[#86868b]">{transactions.length} registros</p>
           </div>
         </div>
@@ -168,6 +173,7 @@ export default async function AccountDetailPage({ params }: { params: Promise<{ 
                     const desc = t.description ?? t.category?.name ?? (isTransfer ? "Transferencia" : "Sin descripción")
                     const sub = [
                       t.category?.name,
+                      t.installments && t.installments > 1 ? `${t.installments} cuotas de ${fmt(Math.round(Number(t.amount) / t.installments))}` : null,
                       isTransfer ? (isFrom ? `Hacia ${t.toAccount?.name ?? "otra cuenta"}` : `Desde ${t.account.name}`) : null,
                     ].filter(Boolean).join(" · ")
 
