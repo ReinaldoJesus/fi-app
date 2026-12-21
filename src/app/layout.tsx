@@ -4,6 +4,7 @@ import "./globals.css"
 import ThemeProvider from "@/components/ThemeProvider"
 import { GlobalErrorListener } from "@/components/ErrorView"
 import { ServiceWorkerRegister } from "@/components/ServiceWorker"
+import { KeyboardInsetVar } from "@/components/KeyboardInsetVar"
 
 const geist = Geist({ variable: "--font-geist-sans", subsets: ["latin"] })
 
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ThemeProvider>{children}</ThemeProvider>
         <GlobalErrorListener />
         <ServiceWorkerRegister />
+        <KeyboardInsetVar />
       </body>
     </html>
   )

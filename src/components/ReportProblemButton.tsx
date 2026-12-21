@@ -103,8 +103,7 @@ export default function ReportProblemButton({ children, className = "", onSent }
       <dialog ref={dialogRef}
         aria-labelledby={`${uid}-title`}
         onClose={() => setIsOpen(false)}
-        style={keyboard ? { marginBottom: keyboard, maxHeight: `calc(100dvh - ${keyboard}px - 8px)` } : undefined}
-        className={`bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-white w-full max-w-none sm:max-w-md m-0 mt-auto sm:m-auto rounded-t-3xl sm:rounded-3xl p-0 shadow-2xl border border-black/[0.08] dark:border-white/[0.08] backdrop:bg-black/40 backdrop:backdrop-blur-[2px] overflow-y-auto overscroll-contain transition-[margin] duration-200 ${keyboard ? "rounded-3xl" : ""}`}
+        className={`bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-white w-full max-w-none sm:max-w-md m-0 mt-auto sm:m-auto rounded-t-3xl sm:rounded-3xl p-0 shadow-2xl border border-black/[0.08] dark:border-white/[0.08] backdrop:bg-black/40 backdrop:backdrop-blur-[2px] overflow-y-auto overscroll-contain ${keyboard ? "rounded-3xl" : ""}`}
         onClick={e => { if (e.target === e.currentTarget) close() }}>
         <motion.div key={session} initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
           transition={{ type: "spring", stiffness: 380, damping: 32 }}

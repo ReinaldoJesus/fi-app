@@ -141,3 +141,14 @@ form div:has(> label):has(input:focus, select:focus, textarea:focus) > label { c
     font-size: 16px;
   }
 }
+
+/* Phones: when the keyboard opens, every open dialog moves into the part of the
+   screen still visible above it (--kb = keyboard height, set by KeyboardInsetVar)
+   and scrolls inside that space, so no field ends up under the keyboard. */
+dialog[open] {
+  bottom: var(--kb, 0px);
+  max-height: calc(100dvh - var(--kb, 0px) - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  transition: bottom 200ms var(--ease-out), max-height 200ms var(--ease-out);
+}
